@@ -137,7 +137,7 @@ fn parse_oauth_query(path: &str) -> Result<String, String> {
         for pair in query.split('&') {
             let mut kv = pair.split('=');
             if let (Some(k), Some(v)) = (kv.next(), kv.next()) {
-                if k == "code" {
+                if k == "code" || k == "session" {
                     return Ok(v.to_string());
                 } else if k == "error" {
                     if v == "access_denied" {
