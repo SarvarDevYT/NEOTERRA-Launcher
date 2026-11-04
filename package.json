@@ -8,14 +8,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win",
-    "dist:dir": "electron-builder --win --dir",
-    "tauri:run": "cargo run --manifest-path src-tauri/Cargo.toml",
-    "tauri:build": "cargo build --release --manifest-path src-tauri/Cargo.toml",
-    "tauri:check": "cargo check --manifest-path src-tauri/Cargo.toml"
-  },
-  "devDependencies": {
-    "@tauri-apps/api": "^2.12.0",
-    "@tauri-apps/cli": "^2.12.4"
+    "dist:dir": "electron-builder --win --dir"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.1",
