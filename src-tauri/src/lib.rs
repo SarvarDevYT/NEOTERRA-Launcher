@@ -4,6 +4,7 @@ pub mod downloader;
 pub mod java;
 pub mod launcher;
 pub mod manifest;
+pub mod oauth;
 pub mod paths;
 pub mod system;
 
@@ -15,7 +16,7 @@ pub fn run() {
         .manage(LauncherState::new())
         .invoke_handler(tauri::generate_handler![
             commands::get_system_info,
-            commands::get_mc_versions,
+            commands::get_mc_versions_list,
             commands::launch_game,
             commands::cancel_launch,
             commands::open_game_dir,
@@ -24,6 +25,9 @@ pub fn run() {
             commands::fetch_bytes,
             commands::check_java,
             commands::install_java,
+            commands::oauth_begin,
+            commands::oauth_await,
+            commands::oauth_cancel,
             commands::window_minimize,
             commands::window_close,
             commands::window_toggle_maximize,

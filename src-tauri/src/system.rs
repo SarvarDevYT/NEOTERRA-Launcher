@@ -42,3 +42,4 @@ pub fn open_external_url(url: &str) -> Result<(), Box<dyn std::error::Error + Se
 
     Ok(())
 }
+

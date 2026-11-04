@@ -330,3 +330,57 @@ pub async fn get_required_assets(
 
     Ok(tasks)
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct McVersionEntry {
+    pub id: String,
+    #[serde(rename = "mcVersion")]
+    pub mc_version: String,
+    #[serde(rename = "mcType")]
+    pub mc_type: String,
+    pub loader: String,
+}
+
+pub async fn list_version_entries(
+    client: &reqwest::Client,
+    game_dir: &Path,
+) -> Result<Vec<McVersionEntry>, Box<dyn std::error::Error + Send + Sync>> {
+    let manifest = fetch_version_manifest(client, game_dir).await?;
+    let mut entries = Vec::new();
+
+    for v in manifest.versions {
+        let is_rel = v.release_type == "release";
+        let ver = v.id.clone();
+
+        // Fabric (first priority for modded)
+        if is_rel {
+            entries.push(McVersionEntry {
+                id: format!("fabric:{}", ver),
+                mc_version: ver.clone(),
+                mc_type: v.release_type.clone(),
+                loader: "fabric".to_string(),
+            });
+        }
+
+        // Vanilla
+        entries.push(McVersionEntry {
+            id: format!("vanilla:{}", ver),
+            mc_version: ver.clone(),
+            mc_type: v.release_type.clone(),
+            loader: "vanilla".to_string(),
+        });
+
+        // Forge
+        if is_rel && (ver.starts_with("1.20") || ver.starts_with("1.19") || ver.starts_with("1.18") || ver.starts_with("1.16") || ver == "1.12.2") {
+            entries.push(McVersionEntry {
+                id: format!("forge:{}", ver),
+                mc_version: ver.clone(),
+                mc_type: v.release_type.clone(),
+                loader: "forge".to_string(),
+            });
+        }
+    }
+
+    Ok(entries)
+}
+
