@@ -7,7 +7,7 @@
 
 ## 📌 1. Loyiha haqida qisqacha (Project Identity)
 - **Nomi**: NeoTerra Minecraft Launcher
-- **Hozirgi Versiya**: `1.6.0` (MCModHub v1.6.0 yangi funksiyalar bazasi + NeoTerra v1.5.0 maxsus funksiyalari to'liq birlashtirilgan)
+- **Hozirgi Versiya**: `1.6.2` (MCModHub v1.6.0 yangi funksiyalar bazasi + NeoTerra v1.5.0 maxsus funksiyalari to'liq birlashtirilgan)
 - **App ID**: `uz.neoterra.launcher`
 - **Product Name**: `NeoTerra Launcher`
 - **Texnologiyalar**:
@@ -214,10 +214,21 @@
 
 ---
 
-   8. **Kinematik Splash Screen (AAA Intro Ochilish)**:
-      - Launcher ochilishi bilanoq 0ms kechikish bilan markazda NeoTerra rasmiy emblemasi va orqasida zumrad/binafsha nafas oluvchi aura (glow) paydo bo'ladi.
-      - "NEOTERRA" va "YAGONA O'ZBEK MINECRAFT PLATFORMASI" yozuvlari hamda nozik neon yuklanish shrimmeri (progress shimmer) ko'rinadi.
-      - Asosiy React interfeysi to'liq yuklangach (~2.2s), splash ekran silliq blur va fade-out bilan erib, asosiy launcher oynasini ochadi.
+## 🚀 9. Versiya 1.6.2 Ommaviy Relizi (Cinematic Intro & Splash Screen)
+- **Versiya**: `v1.6.2`
+- **Sana**: 4-Noyabr, 2026-yil
+- **GitHub Repository**: `SarvarDevYT/NEOTERRA-Launcher` (`origin main` va `v1.6.2` relizi)
+- **Production Paket**: `dist/NeoTerra Launcher Setup 1.6.2.exe` (238 MB), `dist/NeoTerraLauncher-Setup.exe` va `dist/latest.yml`
+- **Yangi imkoniyatlar (Features)**:
+  1. **Kinematik Splash Screen (AAA Intro Ochilish)**:
+     - Dastur ochilishi bilanoq 0ms kechikish bilan markazda NeoTerra rasmiy emblemasi va orqasida zumrad/binafsha nafas oluvchi aura paydo bo'ladi.
+     - "NEOTERRA" va "YAGONA O'ZBEK MINECRAFT PLATFORMASI" yozuvlari hamda nozik neon yuklanish shrimmeri ko'rinadi.
+     - Asosiy React interfeysi to'liq yuklangach (~2.2s), splash ekran silliq blur va fade-out bilan erib, asosiy launcher oynasini ochadi.
+  2. **Visual Ovozi (Cinematic Intro Hit Audio)**:
+     - Logotip ekranda nurlanishi bilan birga kuchli va mayin kinematik zarb tovushi (`intro-hit.mp3`) yangraydi.
+     - Web Audio API orqali animatsiya bilan millisekundigacha sinxronlashtirildi, audio oxirida silliq pasayib (fade-out) o'chadi.
+  3. **Tezkor O'tkazib Yuborish (Skip)**:
+     - Foydalanuvchi `Escape`, `Space`, `Enter` tugmalari yoki sichqoncha bilan bosganda intro darhol o'tkazib yuboriladi va asosiy ekran ochiladi.
 
 ---
 
