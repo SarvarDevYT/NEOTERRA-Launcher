@@ -214,5 +214,12 @@
 
 ---
 
-*Hujjat yangilangan sana: 30-Oktyabr, 2026-yil. NeoTerra Dev Team.*
+   8. **Kinematik Splash Screen (AAA Intro Ochilish)**:
+      - Launcher ochilishi bilanoq 0ms kechikish bilan markazda NeoTerra rasmiy emblemasi va orqasida zumrad/binafsha nafas oluvchi aura (glow) paydo bo'ladi.
+      - "NEOTERRA" va "YAGONA O'ZBEK MINECRAFT PLATFORMASI" yozuvlari hamda nozik neon yuklanish shrimmeri (progress shimmer) ko'rinadi.
+      - Asosiy React interfeysi to'liq yuklangach (~2.2s), splash ekran silliq blur va fade-out bilan erib, asosiy launcher oynasini ochadi.
+
+---
+
+*Hujjat yangilangan sana: 4-Noyabr, 2026-yil. NeoTerra Dev Team.*
 

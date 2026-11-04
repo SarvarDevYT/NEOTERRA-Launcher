@@ -57586,6 +57586,9 @@ function App() {
   const route = useAuthStore((s) => routeFor(s.status));
   const displayName = useAuthStore((s) => s.displayName);
   reactExports.useEffect(() => {
+    try { window.__markLauncherReady?.(); } catch {}
+  }, []);
+  reactExports.useEffect(() => {
     if (displayName) window.launcher?.mascot?.setUsername(displayName);
   }, [displayName]);
   reactExports.useEffect(() => startPetSync(), []);

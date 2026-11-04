@@ -14,6 +14,134 @@
                frame-src https://www.youtube.com https://www.youtube-nocookie.com;
                connect-src 'self' https://text.pollinations.ai https://*.supabase.co wss://*.supabase.co https://*.b-cdn.net https://*.neoterra.uz https://neoterra.uz https://site.neoterra.uz https://*.mcmodhub.org blob: ws://localhost:* http://localhost:*;"
     />
+    <style>
+      #splash-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 999999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 45%, #0e1511 0%, #070a08 75%, #030504 100%);
+        user-select: none;
+        -webkit-user-select: none;
+        overflow: hidden;
+        transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1), transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), filter 0.65s ease;
+      }
+      #splash-screen.splash-dismiss {
+        opacity: 0;
+        transform: scale(1.05);
+        filter: blur(8px);
+        pointer-events: none;
+      }
+      .splash-glow {
+        position: absolute;
+        width: 380px;
+        height: 380px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, rgba(139, 92, 246, 0.16) 45%, transparent 70%);
+        filter: blur(48px);
+        pointer-events: none;
+        animation: splashGlowPulse 2.8s ease-in-out infinite alternate;
+      }
+      .splash-container {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        animation: splashFadeIn 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      .splash-logo-box {
+        width: 148px;
+        height: 148px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+      }
+      .splash-logo {
+        width: 130px;
+        height: 130px;
+        object-fit: contain;
+        filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 28px rgba(16, 185, 129, 0.4));
+        border-radius: 28px;
+      }
+      .splash-title {
+        margin-top: 22px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-size: 34px;
+        font-weight: 800;
+        letter-spacing: 0.22em;
+        color: #ffffff;
+        text-indent: 0.22em;
+        text-shadow: 0 2px 20px rgba(255, 255, 255, 0.35), 0 0 35px rgba(16, 185, 129, 0.3);
+      }
+      .splash-subtitle {
+        margin-top: 8px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-size: 11.5px;
+        font-weight: 600;
+        letter-spacing: 0.32em;
+        text-indent: 0.32em;
+        color: #10B981;
+        text-transform: uppercase;
+        opacity: 0.95;
+        text-shadow: 0 0 16px rgba(16, 185, 129, 0.5);
+      }
+      .splash-progress-track {
+        width: 210px;
+        height: 3px;
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 32px;
+        position: relative;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+      }
+      .splash-progress-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        width: 45%;
+        background: linear-gradient(90deg, transparent, #10B981 40%, #6ee7b7 70%, transparent);
+        border-radius: 999px;
+        animation: splashShimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      @keyframes splashFadeIn {
+        0% {
+          opacity: 0;
+          transform: scale(0.88) translateY(10px);
+          filter: blur(8px);
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1) translateY(0);
+          filter: blur(0px);
+        }
+      }
+      @keyframes splashGlowPulse {
+        0% {
+          opacity: 0.35;
+          transform: scale(0.92);
+        }
+        100% {
+          opacity: 0.85;
+          transform: scale(1.18);
+        }
+      }
+      @keyframes splashShimmer {
+        0% {
+          transform: translateX(-120%);
+        }
+        100% {
+          transform: translateX(250%);
+        }
+      }
+    </style>
+    <script src="./splash.js"></script>
     <script type="module" crossorigin src="./assets/index-BgnzSiMf.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/x-D_GsiFEI.js">
     <link rel="modulepreload" crossorigin href="./assets/uiTokenRequest-NBUTHrRg.js">
@@ -23,5 +151,18 @@
   </head>
   <body>
     <div id="root"></div>
+    <div id="splash-screen">
+      <div class="splash-glow"></div>
+      <div class="splash-container">
+        <div class="splash-logo-box">
+          <img class="splash-logo" src="images/logo-transparent.png" alt="NeoTerra" draggable="false" />
+        </div>
+        <div class="splash-title">NEOTERRA</div>
+        <div class="splash-subtitle">YAGONA O'ZBEK MINECRAFT PLATFORMASI</div>
+        <div class="splash-progress-track">
+          <div class="splash-progress-bar"></div>
+        </div>
+      </div>
+    </div>
   </body>
 </html>
