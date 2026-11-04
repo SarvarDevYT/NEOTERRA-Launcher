@@ -17,3 +17,4 @@ latest.yml
 scratch/
 *.bak
 out.backup-v1.5.0/
+src-tauri/target/
