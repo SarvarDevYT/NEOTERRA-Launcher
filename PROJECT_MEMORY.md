@@ -232,5 +232,19 @@
 
 ---
 
+## 🦀 10. NeoTerra Tauri 2.0 (Rust Core) Evolyutsiyasi
+- **Tashabbus**: Launcherni og'ir Electron'dan (238 MB, 250 MB RAM) yengil va chaqmoqdek tez **Tauri 2.0 (Rust Core)** arxitekturasiga bosqichma-bosqich o'tkazish.
+- **Natija kutilmalari**:
+  - Installer hajmi: **~15 - 20 MB** (10 barobar kamroq).
+  - RAM sarfi: **~35 - 50 MB** (Horizon darajasida yengil).
+  - Multi-threaded Rust orqali fayllarni yuklash tezligi bir necha barobar oshadi.
+  - Mavjud Obsidian Glassmorphism UI, 3D personajlar va Splash Screen to'liq saqlanadi.
+- **Tuzilishi**:
+  - `src-tauri/`: Rust dvigateli (Tauri 2.0, Tokio, Reqwest, Serde).
+  - `out/renderer/`: Mavjud tayyor frontend (WebView2 orqali xavfsiz IPC ulanadi).
+  - `package.json`: `npm run tauri:dev` va `npm run tauri:build` buyruqlari.
+
+---
+
 *Hujjat yangilangan sana: 4-Noyabr, 2026-yil. NeoTerra Dev Team.*
 
