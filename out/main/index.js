@@ -86,6 +86,13 @@ const IPC = {
   MAP_REMOVE: "maps:remove",
   MAP_LIST_INSTALLED: "maps:list-installed",
   MAP_EVENT: "maps:event",
+  MODPACK_LIST_CURATED: "modpack:list-curated",
+  MODPACK_SEARCH_MODRINTH: "modpack:search-modrinth",
+  MODPACK_INSTALL: "modpack:install",
+  MODPACK_LIST_INSTALLED: "modpack:list-installed",
+  MODPACK_REMOVE: "modpack:remove",
+  MODPACK_EVENT: "modpack:event",
+  SERVER_PING: "servers:ping",
   /** Arena mod profili: arena tanlanganda foydalanuvchi modlari zaxiraga olinib, arena modlari qo'yiladi;
       "Oddiy Dunyo" qaytganda hammasi joyiga qaytadi. Ko'ring `main/services/arenaPack.ts`. */
   ARENA_APPLY_PACK: "arena:apply-pack",
@@ -13247,6 +13254,493 @@ function registerIpc(getWindow) {
   electron.ipcMain.handle(IPC.UPDATE_QUIT_AND_INSTALL, async () => {
     quitAndInstall();
     return { ok: true };
+  });
+
+  // ── NeoTerra Modpacks & Tayyor To'plamlar Engine ──────────────────────────────────────
+  const CURATED_MODPACKS = [
+    {
+      id: "neoterra-ultra-fps",
+      name: "NeoTerra Ultra FPS",
+      badge: "FPS BOOST",
+      mcVersion: "1.20.1",
+      loader: "fabric",
+      ramRecommended: 4,
+      summary: "Kuchsiz va o'rta kompyuterlar uchun 3x ko'proq FPS beruvchi optimal Fabric to'plam (Sodium, Lithium, FerriteCore, ImmediatelyFast).",
+      modSlugs: [
+        "fabric-api",
+        "sodium",
+        "lithium",
+        "ferrite-core",
+        "entityculling",
+        "immediatelyfast",
+        "modernfix",
+        "reeses-sodium-options",
+        "sodium-extra",
+        "modmenu",
+        "clumps",
+        "dynamic-fps"
+      ]
+    },
+    {
+      id: "neoterra-pvp-pro",
+      name: "NeoTerra PvP Pro",
+      badge: "PVP",
+      mcVersion: "1.20.1",
+      loader: "fabric",
+      ramRecommended: 4,
+      summary: "BedWars, SkyWars va Duellar uchun yengil, tezkor va qulay PvP to'plam (Zoom, FPS boost, Armor & Status HUD).",
+      modSlugs: [
+        "fabric-api",
+        "sodium",
+        "lithium",
+        "ferrite-core",
+        "entityculling",
+        "zoomify",
+        "appleskin",
+        "modmenu",
+        "nofog"
+      ]
+    },
+    {
+      id: "neoterra-vanilla-plus",
+      name: "NeoTerra Vanilla+",
+      badge: "VANILLA+",
+      mcVersion: "1.20.1",
+      loader: "fabric",
+      ramRecommended: 6,
+      summary: "Minecraft atmosferasini buzmasdan shaderlar, chiroyli tovushlar, Jade va REI qo'shadigan mukammal survival to'plam.",
+      modSlugs: [
+        "fabric-api",
+        "sodium",
+        "iris",
+        "lithium",
+        "ferrite-core",
+        "jade",
+        "appleskin",
+        "sound-physics-remastered",
+        "continuity",
+        "modmenu"
+      ]
+    },
+    {
+      id: "neoterra-speed-121",
+      name: "NeoTerra 1.21.1 Speed",
+      badge: "YANGI",
+      mcVersion: "1.21.1",
+      loader: "fabric",
+      ramRecommended: 4,
+      summary: "Eng so'nggi 1.21.1 versiyasi uchun tezkor va barqaror optimizatsiya to'plami.",
+      modSlugs: [
+        "fabric-api",
+        "sodium",
+        "lithium",
+        "ferrite-core",
+        "entityculling",
+        "immediatelyfast",
+        "modmenu",
+        "dynamic-fps"
+      ]
+    }
+  ];
+
+  function modpacksMetaFile() {
+    return path.join(gameDir(), "neoterra-modpacks.json");
+  }
+
+  function readInstalledModpacks() {
+    try {
+      const p = modpacksMetaFile();
+      if (!fs.existsSync(p)) return [];
+      const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeInstalledModpacks(list) {
+    const p = modpacksMetaFile();
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, JSON.stringify(list, null, 2), "utf-8");
+  }
+
+  function safeJoinInside(baseDir, relPath) {
+    const cleanRel = String(relPath || "").replace(/\\/g, "/").replace(/^\/+/, "");
+    if (!cleanRel || cleanRel.includes("..")) return null;
+    const baseResolved = path.resolve(baseDir);
+    const targetResolved = path.resolve(baseResolved, cleanRel);
+    if (!targetResolved.startsWith(baseResolved + path.sep)) return null;
+    return targetResolved;
+  }
+
+  function detectMrpackLoader(deps) {
+    if (!deps || typeof deps !== "object") return "fabric";
+    if (deps["fabric-loader"]) return "fabric";
+    if (deps["quilt-loader"]) return "quilt";
+    if (deps["neoforge"]) return "neoforge";
+    if (deps["forge"]) return "forge";
+    return "vanilla";
+  }
+
+  async function runPool(items, concurrency, worker) {
+    let idx = 0;
+    const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+      while (idx < items.length) {
+        const current = idx++;
+        await worker(items[current], current);
+      }
+    });
+    await Promise.all(workers);
+  }
+
+  electron.ipcMain.handle(IPC.MODPACK_LIST_CURATED, async () => {
+    return { ok: true, data: CURATED_MODPACKS };
+  });
+
+  electron.ipcMain.handle(IPC.MODPACK_LIST_INSTALLED, async () => {
+    return { ok: true, data: readInstalledModpacks() };
+  });
+
+  electron.ipcMain.handle(IPC.MODPACK_REMOVE, async (_e, id) => {
+    try {
+      if (typeof id !== "string" || !id.trim()) return { ok: false, error: "Noto'g'ri to'plam ID" };
+      const list = readInstalledModpacks();
+      const target = list.find((m) => m.id === id);
+      if (target && Array.isArray(target.installedFiles) && target.mcVersion) {
+        const instDir = instanceDir(target.mcVersion, target.loader === "vanilla" ? null : target.loader);
+        for (const rel of target.installedFiles) {
+          const full = safeJoinInside(instDir, rel);
+          if (full && fs.existsSync(full)) {
+            try { fs.unlinkSync(full); } catch {}
+          }
+        }
+      }
+      writeInstalledModpacks(list.filter((m) => m.id !== id));
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  electron.ipcMain.handle(IPC.MODPACK_SEARCH_MODRINTH, async (_e, offset = 0, query = "", gameVersion = "", loader = "") => {
+    try {
+      const facets = [["project_type:modpack"]];
+      if (gameVersion && typeof gameVersion === "string") facets.push([`versions:${gameVersion}`]);
+      if (loader && typeof loader === "string" && loader !== "all") facets.push([`categories:${loader}`]);
+      const params = new URLSearchParams({
+        facets: JSON.stringify(facets),
+        index: query ? "relevance" : "downloads",
+        offset: String(Math.max(0, Number(offset) || 0)),
+        limit: "16"
+      });
+      if (query && typeof query === "string" && query.trim()) params.set("query", query.trim());
+      const { hits, total_hits } = await mrFetch(`/search?${params.toString()}`);
+      const resolved = await Promise.all(
+        (hits || []).map(async (h) => {
+          try {
+            const vParams = new URLSearchParams();
+            if (gameVersion) vParams.set("game_versions", JSON.stringify([gameVersion]));
+            if (loader && loader !== "all") vParams.set("loaders", JSON.stringify([loader]));
+            const qStr = vParams.toString();
+            const versions = await withTimeout(mrFetch(`/project/${h.project_id}/version${qStr ? `?${qStr}` : ""}`), 5e3, []);
+            const ver = Array.isArray(versions) && versions.length > 0 ? versions[0] : null;
+            const primaryFile = ver?.files?.find((f) => f.primary) || ver?.files?.[0] || null;
+            return {
+              id: `mrpack:${h.project_id}`,
+              projectId: h.project_id,
+              slug: h.slug,
+              name: h.title,
+              summary: h.description ? cleanShortText(h.description) : "",
+              logoUrl: h.icon_url || null,
+              downloadCount: h.downloads || 0,
+              mcVersion: ver?.game_versions?.[0] || gameVersion || "1.20.1",
+              loader: ver?.loaders?.[0] || loader || "fabric",
+              versionNumber: ver?.version_number || null,
+              downloadUrl: primaryFile?.url || null,
+              fileName: primaryFile?.filename || null,
+              fileSize: primaryFile?.size || 0,
+              websiteUrl: `https://modrinth.com/modpack/${h.slug}`
+            };
+          } catch {
+            return null;
+          }
+        })
+      );
+      return {
+        ok: true,
+        data: {
+          items: resolved.filter((x) => x && x.downloadUrl),
+          totalHits: total_hits || 0
+        }
+      };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  electron.ipcMain.handle(IPC.MODPACK_INSTALL, async (_e, req) => {
+    const emitModpack = (payload) => {
+      const w = getWindow();
+      if (w && !w.isDestroyed()) w.webContents.send(IPC.MODPACK_EVENT, payload);
+    };
+    try {
+      if (!req || typeof req !== "object" || !req.id) {
+        return { ok: false, error: "Noto'g'ri so'rov" };
+      }
+      const packId = String(req.id);
+      const source = req.source === "modrinth" ? "modrinth" : "curated";
+
+      if (source === "curated") {
+        const curated = CURATED_MODPACKS.find((c) => c.id === packId);
+        if (!curated) return { ok: false, error: "To'plam topilmadi" };
+        const instDir = ensureInstanceDirs(curated.mcVersion, curated.loader);
+        setCurrentInstance(curated.mcVersion, curated.loader);
+        const modsDir = path.join(instDir, "mods");
+        const total = curated.modSlugs.length;
+        let done = 0;
+        const installedFiles = [];
+        emitModpack({ id: packId, stage: "resolving", message: "Modlar tekshirilmoqda...", percent: 5, current: 0, total });
+
+        await runPool(curated.modSlugs, 5, async (slug) => {
+          try {
+            const fileInfo = await resolveLatestFile(slug, curated.mcVersion, curated.loader);
+            if (fileInfo && fileInfo.url && fileInfo.filename) {
+              const targetPath = safeJoinInside(instDir, path.posix.join("mods", path.basename(fileInfo.filename)));
+              if (targetPath) {
+                if (!fs.existsSync(targetPath)) {
+                  await downloadInto(modsDir, fileInfo.url, path.basename(fileInfo.filename));
+                }
+                installedFiles.push(path.posix.join("mods", path.basename(fileInfo.filename)));
+              }
+            }
+          } catch (err) {
+            console.warn(`[modpack] ${slug} yuklanmadi:`, err?.message || err);
+          } finally {
+            done++;
+            const pct = Math.min(98, Math.round((done / Math.max(1, total)) * 95) + 3);
+            emitModpack({ id: packId, stage: "downloading", message: `Yuklanmoqda (${done}/${total})...`, percent: pct, current: done, total });
+          }
+        });
+
+        const existing = readInstalledModpacks().filter((m) => m.id !== packId);
+        const entry = {
+          id: packId,
+          name: curated.name,
+          mcVersion: curated.mcVersion,
+          loader: curated.loader,
+          iconUrl: null,
+          source: "curated",
+          filesCount: installedFiles.length,
+          installedFiles,
+          installedAt: Date.now()
+        };
+        writeInstalledModpacks([entry, ...existing]);
+        emitModpack({ id: packId, stage: "done", message: "Tayyor!", percent: 100, current: total, total });
+        return { ok: true, data: entry };
+      }
+
+      // Modrinth .mrpack installer
+      const downloadUrl = String(req.downloadUrl || "");
+      if (!downloadUrl.startsWith("https://")) {
+        return { ok: false, error: "Noto'g'ri yuklash havolasi" };
+      }
+      emitModpack({ id: packId, stage: "downloading-pack", message: "Modpack arxivi yuklanmoqda...", percent: 5, current: 0, total: 1 });
+      const mrRes = await fetch(downloadUrl, { signal: AbortSignal.timeout(12e4) });
+      if (!mrRes.ok) throw new Error(`HTTP ${mrRes.status}`);
+      const mrBuf = Buffer.from(await mrRes.arrayBuffer());
+      const zip = new AdmZip(mrBuf);
+      const indexEntry = zip.getEntry("modrinth.index.json");
+      if (!indexEntry) throw new Error("modrinth.index.json topilmadi (.mrpack buzilgan)");
+      const indexJson = JSON.parse(indexEntry.getData().toString("utf-8"));
+      const mcVersion = String(indexJson?.dependencies?.minecraft || req.mcVersion || "1.20.1");
+      const loader = detectMrpackLoader(indexJson?.dependencies);
+      const instDir = ensureInstanceDirs(mcVersion, loader === "vanilla" ? null : loader);
+      setCurrentInstance(mcVersion, loader === "vanilla" ? null : loader);
+
+      const files = Array.isArray(indexJson?.files)
+        ? indexJson.files.filter((f) => f && f.env?.client !== "unsupported" && Array.isArray(f.downloads) && f.downloads.length > 0)
+        : [];
+      const total = files.length;
+      let done = 0;
+      const installedFiles = [];
+
+      emitModpack({ id: packId, stage: "downloading", message: `Modlar yuklanmoqda (0/${total})...`, percent: 10, current: 0, total });
+
+      await runPool(files, 6, async (fileObj) => {
+        try {
+          const targetPath = safeJoinInside(instDir, fileObj.path);
+          if (!targetPath) return;
+          fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+          if (!fs.existsSync(targetPath)) {
+            let downloaded = false;
+            for (const url of fileObj.downloads) {
+              if (!String(url).startsWith("https://")) continue;
+              try {
+                const r = await fetch(url, { signal: AbortSignal.timeout(9e4) });
+                if (r.ok) {
+                  fs.writeFileSync(targetPath, Buffer.from(await r.arrayBuffer()));
+                  downloaded = true;
+                  break;
+                }
+              } catch {}
+            }
+            if (!downloaded) throw new Error(`Yuklab bo'lmadi: ${fileObj.path}`);
+          }
+          installedFiles.push(String(fileObj.path).replace(/\\/g, "/"));
+        } catch (err) {
+          console.warn(`[mrpack] ${fileObj.path}:`, err?.message || err);
+        } finally {
+          done++;
+          const pct = 10 + Math.round((done / Math.max(1, total)) * 80);
+          emitModpack({ id: packId, stage: "downloading", message: `Yuklanmoqda (${done}/${total})...`, percent: pct, current: done, total });
+        }
+      });
+
+      // Extract overrides and client-overrides safely
+      emitModpack({ id: packId, stage: "extracting", message: "Konfiguratsiyalar ko'chirilmoqda...", percent: 92, current: total, total });
+      for (const entry of zip.getEntries()) {
+        if (entry.isDirectory) continue;
+        const name = entry.entryName.replace(/\\/g, "/");
+        let rel = null;
+        if (name.startsWith("overrides/")) rel = name.slice("overrides/".length);
+        else if (name.startsWith("client-overrides/")) rel = name.slice("client-overrides/".length);
+        if (!rel) continue;
+        const dest = safeJoinInside(instDir, rel);
+        if (!dest) continue;
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, entry.getData());
+      }
+
+      const existing = readInstalledModpacks().filter((m) => m.id !== packId);
+      const savedEntry = {
+        id: packId,
+        name: String(req.name || indexJson?.name || "Modpack"),
+        mcVersion,
+        loader,
+        iconUrl: req.logoUrl || null,
+        source: "modrinth",
+        filesCount: installedFiles.length,
+        installedFiles,
+        installedAt: Date.now()
+      };
+      writeInstalledModpacks([savedEntry, ...existing]);
+      emitModpack({ id: packId, stage: "done", message: "Tayyor!", percent: 100, current: total, total });
+      return { ok: true, data: savedEntry };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      emitModpack({ id: req?.id || "", stage: "error", message: msg, percent: 0, current: 0, total: 0 });
+      return { ok: false, error: msg };
+    }
+  });
+
+  // ── NeoTerra Live Minecraft Server Ping (SLP 1.7+) ───────────────────────────────────
+  function encodeVarInt(value) {
+    const bytes = [];
+    let v = value >>> 0;
+    while (true) {
+      if ((v & ~0x7f) === 0) {
+        bytes.push(v);
+        return Buffer.from(bytes);
+      }
+      bytes.push((v & 0x7f) | 0x80);
+      v >>>= 7;
+    }
+  }
+
+  function readVarInt(buf, offset) {
+    let numRead = 0;
+    let result = 0;
+    let byte = 0;
+    do {
+      if (offset + numRead >= buf.length) return null;
+      byte = buf[offset + numRead];
+      result |= (byte & 0x7f) << (7 * numRead);
+      numRead++;
+      if (numRead > 5) throw new Error("VarInt too big");
+    } while ((byte & 0x80) !== 0);
+    return { value: result, length: numRead };
+  }
+
+  function pingMinecraftServer(rawHost, rawPort = 25565, timeoutMs = 4000) {
+    return new Promise((resolve) => {
+      const host = String(rawHost || "").trim();
+      const port = Math.min(65535, Math.max(1, Number(rawPort) || 25565));
+      if (!host || /[\s/\\]/.test(host)) {
+        return resolve({ online: false, latencyMs: null, playersOnline: 0, playersMax: 0, motd: "", favicon: null });
+      }
+      const start = Date.now();
+      const socket = new net.Socket();
+      let settled = false;
+      let chunks = [];
+
+      const finish = (res) => {
+        if (settled) return;
+        settled = true;
+        try { socket.destroy(); } catch {}
+        resolve(res);
+      };
+
+      socket.setTimeout(timeoutMs);
+      socket.on("timeout", () => finish({ online: false, latencyMs: null, playersOnline: 0, playersMax: 0, motd: "", favicon: null }));
+      socket.on("error", () => finish({ online: false, latencyMs: null, playersOnline: 0, playersMax: 0, motd: "", favicon: null }));
+
+      socket.connect(port, host, () => {
+        const latencyMs = Math.max(1, Date.now() - start);
+        const hostBuf = Buffer.from(host, "utf8");
+        const portBuf = Buffer.allocUnsafe(2);
+        portBuf.writeUInt16BE(port, 0);
+        const handshakeData = Buffer.concat([
+          encodeVarInt(0x00),
+          encodeVarInt(763),
+          encodeVarInt(hostBuf.length),
+          hostBuf,
+          portBuf,
+          encodeVarInt(1)
+        ]);
+        const handshakePacket = Buffer.concat([encodeVarInt(handshakeData.length), handshakeData]);
+        const statusRequest = Buffer.from([0x01, 0x00]);
+        socket.write(Buffer.concat([handshakePacket, statusRequest]));
+        socket._connectLatency = latencyMs;
+      });
+
+      socket.on("data", (chunk) => {
+        chunks.push(chunk);
+        const buf = Buffer.concat(chunks);
+        try {
+          const pktLen = readVarInt(buf, 0);
+          if (!pktLen || buf.length < pktLen.length + pktLen.value) return;
+          let off = pktLen.length;
+          const pktId = readVarInt(buf, off);
+          if (!pktId || pktId.value !== 0) return;
+          off += pktId.length;
+          const strLen = readVarInt(buf, off);
+          if (!strLen || buf.length < off + strLen.length + strLen.value) return;
+          off += strLen.length;
+          const jsonStr = buf.subarray(off, off + strLen.value).toString("utf8");
+          const parsed = JSON.parse(jsonStr);
+          let motd = "";
+          if (typeof parsed.description === "string") motd = parsed.description;
+          else if (parsed.description && typeof parsed.description.text === "string") motd = parsed.description.text;
+          motd = motd.replace(/§[0-9a-fk-or]/gi, "").trim();
+          finish({
+            online: true,
+            latencyMs: socket._connectLatency || Math.max(1, Date.now() - start),
+            playersOnline: Number(parsed?.players?.online || 0),
+            playersMax: Number(parsed?.players?.max || 0),
+            versionName: parsed?.version?.name || null,
+            motd,
+            favicon: typeof parsed?.favicon === "string" ? parsed.favicon : null
+          });
+        } catch {
+          // Wait for more bytes or fail cleanly on timeout
+        }
+      });
+    });
+  }
+
+  electron.ipcMain.handle(IPC.SERVER_PING, async (_e, host, port) => {
+    const data = await pingMinecraftServer(host, port);
+    return { ok: true, data };
   });
   const emitQuiet = (e) => {
     getWindow()?.webContents.send(IPC.EVENT, e);

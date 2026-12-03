@@ -7,7 +7,7 @@
 
 ## 📌 1. Loyiha haqida qisqacha (Project Identity)
 - **Nomi**: NeoTerra Minecraft Launcher
-- **Hozirgi Versiya**: `1.6.2` (MCModHub v1.6.0 yangi funksiyalar bazasi + NeoTerra v1.5.0 maxsus funksiyalari to'liq birlashtirilgan)
+- **Hozirgi Versiya**: `1.6.3` (Modpacks, Live Server Ping, Jonli O'yin Konsoli & Crash Tahlilchisi, Profil/Rank nishonlari + v1.6.2 baza)
 - **App ID**: `uz.neoterra.launcher`
 - **Product Name**: `NeoTerra Launcher`
 - **Texnologiyalar**:
@@ -232,5 +232,23 @@
 
 ---
 
-*Hujjat yangilangan sana: 4-Noyabr, 2026-yil. NeoTerra Dev Team.*
+## 🚀 10. Versiya 1.6.3 (Modpacks, Live Server Ping, Crash Helper & Profil)
+- **Versiya**: `v1.6.3`
+- **Sana**: 2-Dekabr, 2026-yil
+- **Yangi imkoniyatlar (Features)**:
+  1. **Tayyor To'plamlar & Modpacklar (`ModpacksSection`)**:
+     - Modlar menyusida "To'plamlar (Modpack)" bo'limi qo'shildi.
+     - 4 ta tayyor NeoTerra to'plami (`NeoTerra Ultra FPS`, `NeoTerra PvP Pro`, `NeoTerra Vanilla+`, `NeoTerra 1.21.1 Speed`) + Modrinth `.mrpack` katalogi qidiruvi va 1-bosishda o'rnatish (`neoterra-modpacks.json`).
+  2. **Jonli Serverlar & Ping (`ServersSection` + `servers:ping`)**:
+     - Haqiqiy Minecraft Server List Ping (SLP 1.7+) TCP protokoli orqali onlayn o'yinchilar soni, ping (ms), MOTD va favikonni ko'rsatish.
+     - IP nusxalash va shaxsiy server qo'shish (`neoterra_custom_servers_v1`).
+  3. **Jonli O'yin Konsoli & Aqlli Crash Tahlilchisi (`GameLogModal`)**:
+     - Chap paneldagi Terminal tugmasi orqali real vaqtda o'yin loglarini kuzatish, filtrlash va nusxalash.
+     - `OutOfMemoryError`, `UnsupportedClassVersionError`, `GLFW 65542` (1-bosishda Software GL), `Mixin` va mod bog'liqliklari xatolarini avtomatik aniqlash.
+  4. **Profil va Mehmon qulayliklari**:
+     - `HomeProfileCard` da o'yinchi darajasi (Rank badge) va PRO nishoni, hamda mehmon nikini `localStorage` (`neoterra_guest_nick`) da eslab qolish.
+
+---
+
+*Hujjat yangilangan sana: 2-Dekabr, 2026-yil. NeoTerra Dev Team.*
 

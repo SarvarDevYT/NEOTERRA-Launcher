@@ -47,6 +47,13 @@ const IPC = {
   MAP_REMOVE: "maps:remove",
   MAP_LIST_INSTALLED: "maps:list-installed",
   MAP_EVENT: "maps:event",
+  MODPACK_LIST_CURATED: "modpack:list-curated",
+  MODPACK_SEARCH_MODRINTH: "modpack:search-modrinth",
+  MODPACK_INSTALL: "modpack:install",
+  MODPACK_LIST_INSTALLED: "modpack:list-installed",
+  MODPACK_REMOVE: "modpack:remove",
+  MODPACK_EVENT: "modpack:event",
+  SERVER_PING: "servers:ping",
   /** Arena mod profili: arena tanlanganda foydalanuvchi modlari zaxiraga olinib, arena modlari qo'yiladi;
       "Oddiy Dunyo" qaytganda hammasi joyiga qaytadi. Ko'ring `main/services/arenaPack.ts`. */
   ARENA_APPLY_PACK: "arena:apply-pack",
@@ -546,6 +553,18 @@ const launcherApi = {
     electron.ipcRenderer.on(IPC.UPDATE_EVENT, listener);
     return () => electron.ipcRenderer.removeListener(IPC.UPDATE_EVENT, listener);
   },
+  // NeoTerra Modpacks & Tayyor To'plamlar
+  listCuratedModpacks: () => electron.ipcRenderer.invoke(IPC.MODPACK_LIST_CURATED),
+  searchModrinthModpacks: (offset, query, gameVersion, loader) => electron.ipcRenderer.invoke(IPC.MODPACK_SEARCH_MODRINTH, offset, query, gameVersion, loader),
+  installModpack: (req) => electron.ipcRenderer.invoke(IPC.MODPACK_INSTALL, req),
+  listInstalledModpacks: () => electron.ipcRenderer.invoke(IPC.MODPACK_LIST_INSTALLED),
+  removeModpack: (id) => electron.ipcRenderer.invoke(IPC.MODPACK_REMOVE, id),
+  onModpackEvent: (cb) => {
+    const listener = (_, payload) => cb(payload);
+    electron.ipcRenderer.on(IPC.MODPACK_EVENT, listener);
+    return () => electron.ipcRenderer.removeListener(IPC.MODPACK_EVENT, listener);
+  },
+  pingServer: (host, port) => electron.ipcRenderer.invoke(IPC.SERVER_PING, host, port),
   /** Ish stolidagi suzib yuruvchi maskot oynasi (`mascot.html`). */
   mascot: {
     /** Panel ochilishidan oldin `true` (oyna kattalashadi va qaysi burchakdan ochilishini

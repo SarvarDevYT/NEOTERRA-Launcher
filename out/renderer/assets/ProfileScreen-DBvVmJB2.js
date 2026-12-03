@@ -946,31 +946,32 @@ function ProfileView({
       ) }),
       fx && /* @__PURE__ */ jsxRuntimeExports.jsx(ProJoinFx, {})
     ] }),
-    !panel && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "absolute w-[clamp(250px,25vw,440px)]", style: { left: EDGE_X, top: "clamp(14px,4vh,48px)" }, children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-[clamp(10px,1vw,16px)]", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative shrink-0", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "div",
-            {
-              className: "h-[clamp(52px,4.4vw,78px)] w-[clamp(52px,4.4vw,78px)] overflow-hidden rounded-full border-2 bg-black/40 shadow-[0_6px_20px_rgba(0,0,0,.5)]",
-              style: { borderColor: "rgba(245,196,94,.8)" },
-              children: data.avatar_url ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: data.avatar_url, alt: "", draggable: false, className: "h-full w-full object-cover" }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid h-full w-full place-items-center text-[clamp(20px,1.8vw,30px)] font-bold text-white/70", children: (data.username ?? "?").charAt(0).toUpperCase() })
-            }
-          ),
-          online && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "absolute bottom-[4%] right-[4%] h-[22%] w-[22%] rounded-full border-2 border-black/70 bg-[#21B45E]" })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "m-0 flex min-w-0 items-center gap-2", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `truncate text-[clamp(20px,2vw,34px)] font-bold leading-tight text-white ${TEXT_SHADOW}`, children: data.username ?? "Noma'lum" }),
-            targetIsPro && /* @__PURE__ */ jsxRuntimeExports.jsx(ProChip, { size: "md", pop: fx })
+    !panel && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "absolute flex w-[clamp(260px,23vw,390px)] flex-col gap-3", style: { left: EDGE_X, top: "clamp(14px,3.5vh,42px)" }, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rounded-[16px] border border-white/[.12] bg-[rgba(10,14,12,0.74)] p-4 shadow-[0_16px_48px_rgba(0,0,0,0.45)] backdrop-blur-xl", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-[clamp(10px,1vw,14px)]", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative shrink-0", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "div",
+              {
+                className: "h-[clamp(48px,4vw,68px)] w-[clamp(48px,4vw,68px)] overflow-hidden rounded-[12px] border border-emerald-400/40 bg-black/50 shadow-[0_6px_20px_rgba(0,0,0,.45)]",
+                children: data.avatar_url ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: data.avatar_url, alt: "", draggable: false, className: "h-full w-full object-cover [image-rendering:pixelated]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid h-full w-full place-items-center text-[clamp(18px,1.6vw,26px)] font-bold text-white/70", children: (data.username ?? "?").charAt(0).toUpperCase() })
+              }
+            ),
+            online && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-[#0A0E0C] bg-[#21B45E]" })
           ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: `m-0 mt-0.5 line-clamp-2 text-[clamp(13px,1.15vw,20px)] leading-snug text-[#CBC4F7] ${TEXT_SHADOW}`, children: data.bio?.trim() || joined })
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "m-0 flex min-w-0 items-center gap-2", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate text-[clamp(17px,1.5vw,24px)] font-bold leading-tight text-white", children: data.username ?? "Noma'lum" }),
+              targetIsPro && /* @__PURE__ */ jsxRuntimeExports.jsx(ProChip, { size: "md", pop: fx })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "m-0 mt-0.5 line-clamp-2 text-[clamp(11.5px,.95vw,14px)] leading-snug text-white/60", children: data.bio?.trim() || joined })
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-3 flex flex-wrap items-center gap-1.5", children: [
+          isOwner && /* @__PURE__ */ jsxRuntimeExports.jsx(Tag, { tone: isPro ? "gold" : "plain", children: isPro ? "PRO" : t("profile.freeTariff") }),
+          data.bio?.trim() && /* @__PURE__ */ jsxRuntimeExports.jsx(Tag, { children: joined }),
+          isOwner ? /* @__PURE__ */ jsxRuntimeExports.jsx(StatusPicker, {}) : online && /* @__PURE__ */ jsxRuntimeExports.jsx(Tag, { tone: "green", children: t("profile.online") })
         ] })
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-[clamp(8px,1.2vh,14px)] flex flex-wrap gap-[6px]", children: [
-        isOwner && /* @__PURE__ */ jsxRuntimeExports.jsx(Tag, { tone: isPro ? "gold" : "plain", children: isPro ? "PRO" : t("profile.freeTariff") }),
-        data.bio?.trim() && /* @__PURE__ */ jsxRuntimeExports.jsx(Tag, { children: joined }),
-        isOwner ? /* @__PURE__ */ jsxRuntimeExports.jsx(StatusPicker, {}) : online && /* @__PURE__ */ jsxRuntimeExports.jsx(Tag, { tone: "green", children: t("profile.online") })
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs(
         "button",
@@ -978,14 +979,17 @@ function ProfileView({
           type: "button",
           onClick: isOwner ? onOpenSkins : void 0,
           disabled: !isOwner,
-          className: "group relative mt-[clamp(12px,2.4vh,28px)] block aspect-[3/4] w-[clamp(118px,10vw,176px)] overflow-hidden rounded-[6px] border border-white/40 text-left shadow-[0_10px_28px_rgba(0,0,0,.45)] transition enabled:hover:border-[#F5C45E] disabled:cursor-default",
-          style: { background: "linear-gradient(180deg, rgba(110,160,210,.55) 0%, rgba(40,62,92,.85) 60%, rgba(12,18,28,.95) 100%)" },
+          className: "group flex w-full items-center gap-3 rounded-[14px] border border-white/[.12] bg-[rgba(10,14,12,0.74)] p-3 text-left shadow-[0_12px_36px_rgba(0,0,0,0.4)] backdrop-blur-xl transition enabled:hover:border-emerald-400/45 enabled:hover:bg-[rgba(16,22,19,0.84)] disabled:cursor-default",
           children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(SkinFace, { skinUrl, className: "absolute left-1/2 top-[12%] w-[62%] -translate-x-1/2 drop-shadow-[0_6px_10px_rgba(0,0,0,.5)]" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-[8%] pb-[8%] pt-[18%] text-center", children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: `m-0 truncate text-[clamp(11px,.95vw,15px)] font-semibold text-[#F7D154] ${TEXT_SHADOW}`, children: skin ? skin.name : t("profile.noSkin") }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: `m-0 mt-0.5 text-[clamp(11.5px,1vw,16px)] font-medium text-white ${TEXT_SHADOW}`, children: t("profile.currentSkin") })
-            ] })
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", {
+              className: "grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-[10px] border border-white/10 bg-black/45 p-1.5",
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(SkinFace, { skinUrl, className: "h-full w-full drop-shadow-[0_4px_8px_rgba(0,0,0,.5)]" })
+            }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "m-0 truncate text-[13.5px] font-bold text-white", children: skin ? skin.name : t("profile.noSkin") }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "m-0 mt-0.5 text-[11.5px] font-medium text-emerald-400/90", children: t("profile.currentSkin") })
+            ] }),
+            isOwner && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 rounded-lg border border-white/10 bg-white/[.06] px-2.5 py-1 text-[11px] font-semibold text-white/75 transition group-hover:border-emerald-400/40 group-hover:text-emerald-300", children: t("profile.chooseSkin") })
           ]
         }
       )
@@ -1030,7 +1034,7 @@ function ProfileView({
         ]
       }
     ),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "absolute flex w-[clamp(260px,25vw,440px)] gap-[clamp(10px,1vw,18px)]", style: { right: EDGE_X, top: "clamp(14px,5vh,60px)" }, children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "absolute flex w-[clamp(250px,22vw,370px)] gap-[clamp(10px,1vw,14px)] rounded-[16px] border border-white/[.12] bg-[rgba(10,14,12,0.74)] p-4 shadow-[0_16px_48px_rgba(0,0,0,0.45)] backdrop-blur-xl", style: { right: EDGE_X, top: "clamp(14px,3.5vh,42px)" }, children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
         isOwner && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mb-[clamp(12px,2vh,22px)] flex items-center gap-[clamp(8px,.8vw,12px)]", children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -1134,9 +1138,9 @@ function ProfileView({
                 type: "button",
                 onClick: onOpenSkins,
                 className: PROFILE_BTN,
-                style: { background: "linear-gradient(180deg,#F2B85A,#C98424)", boxShadow: `${BTN_SHINE}, 0 10px 28px -10px rgba(201,132,36,.8)` },
+                style: { background: "rgba(245, 158, 11, 0.2)", border: "1px solid rgba(245, 158, 11, 0.45)", color: "#FDE68A" },
                 children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(Shirt, { className: PROFILE_BTN_ICON, strokeWidth: 2.4 }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(Shirt, { className: PROFILE_BTN_ICON, strokeWidth: 2.2 }),
                   " ",
                   t("profile.chooseSkin")
                 ]
@@ -1148,9 +1152,9 @@ function ProfileView({
                 type: "button",
                 onClick: onOpenInventory,
                 className: PROFILE_BTN,
-                style: { background: "linear-gradient(180deg,#27C267,#1C8F4B)", boxShadow: `${BTN_SHINE}, 0 10px 28px -10px rgba(33,180,94,.8)` },
+                style: { background: "#21B45E", border: "1px solid rgba(255,255,255,0.18)", color: "#FFFFFF" },
                 children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(ShoppingBag, { className: PROFILE_BTN_ICON, strokeWidth: 2.4 }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(ShoppingBag, { className: PROFILE_BTN_ICON, strokeWidth: 2.2 }),
                   " ",
                   t("common.nav.inventory")
                 ]
@@ -1162,9 +1166,9 @@ function ProfileView({
                 type: "button",
                 onClick: onEdit,
                 className: PROFILE_BTN,
-                style: { background: "linear-gradient(180deg,#3B6FB6,#274E86)", boxShadow: `${BTN_SHINE}, 0 10px 28px -10px rgba(59,111,182,.8)` },
+                style: { background: "rgba(255, 255, 255, 0.08)", border: "1px solid rgba(255, 255, 255, 0.16)", color: "#EDF1EF" },
                 children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(Pencil, { className: PROFILE_BTN_ICON, strokeWidth: 2.4 }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(Pencil, { className: PROFILE_BTN_ICON, strokeWidth: 2.2 }),
                   " ",
                   t("profile.edit")
                 ]
@@ -1231,12 +1235,12 @@ function Tag({ children, tone = "plain" }) {
 function StatBar({ label, value, fraction, hint }) {
   const pct = Math.round(Math.min(Math.max(fraction, 0), 1) * 100);
   return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: `flex items-baseline justify-between gap-2 text-[clamp(11.5px,1vw,16px)] ${TEXT_SHADOW}`, children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate text-white/85", children: label }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 font-semibold text-white", children: value })
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-baseline justify-between gap-2 text-[clamp(11.5px,.95vw,14px)]", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate text-white/75", children: label }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 font-semibold tabular-nums text-white", children: value })
     ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mt-[clamp(3px,.35vw,6px)] h-[clamp(5px,.45vw,8px)] overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10", children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-full rounded-full", style: { width: `${pct}%`, background: "linear-gradient(90deg,#E8913A,#F5B94F)" } }) }),
-    hint && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: `m-0 mt-[3px] text-[clamp(10px,.8vw,13px)] text-white/60 ${TEXT_SHADOW}`, children: hint })
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mt-[clamp(4px,.4vw,6px)] h-[clamp(5px,.45vw,7px)] overflow-hidden rounded-full bg-white/[.08] ring-1 ring-white/[.08]", children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-full rounded-full transition-all duration-300", style: { width: `${pct}%`, background: "linear-gradient(90deg,#10B981,#34D399)" } }) }),
+    hint && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "m-0 mt-[3px] text-[clamp(10px,.8vw,12px)] text-white/50", children: hint })
   ] });
 }
 function RoundButton({
@@ -1246,18 +1250,18 @@ function RoundButton({
   active,
   onClick
 }) {
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { type: "button", onClick, className: "group flex w-[clamp(72px,6.6vw,116px)] flex-col items-center gap-[clamp(3px,.5vh,6px)]", children: [
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { type: "button", onClick, className: "group flex w-[clamp(72px,6.4vw,108px)] flex-col items-center gap-[clamp(4px,.5vh,6px)]", children: [
     /* @__PURE__ */ jsxRuntimeExports.jsxs(
       "span",
       {
-        className: `relative grid h-[clamp(42px,3.6vw,62px)] w-[clamp(42px,3.6vw,62px)] place-items-center rounded-full border-2 transition ${active ? "border-[#F5C45E] bg-black/65 shadow-[0_0_18px_rgba(245,196,94,.55)]" : "border-[#C9A45A]/75 bg-black/45 group-hover:border-[#F5C45E] group-hover:bg-black/60"}`,
+        className: `relative grid h-[clamp(40px,3.4vw,56px)] w-[clamp(40px,3.4vw,56px)] place-items-center rounded-full border backdrop-blur-xl transition ${active ? "border-emerald-400/70 bg-emerald-500/20 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,.25)]" : "border-white/[.14] bg-[rgba(10,14,12,0.72)] text-white/85 group-hover:border-emerald-400/45 group-hover:bg-[rgba(16,22,19,0.85)]"}`,
         children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { className: "h-[44%] w-[44%] text-white", strokeWidth: 1.8 }),
-          count ? /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "absolute -right-1 -top-1 min-w-[18px] rounded-full bg-[#E5484D] px-1 text-center text-[10px] font-bold leading-[18px] text-white", children: count }) : null
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { className: "h-[44%] w-[44%]", strokeWidth: 1.8 }),
+          count ? /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "absolute -right-1 -top-1 min-w-[18px] rounded-full bg-[#21B45E] px-1 text-center text-[10px] font-bold leading-[18px] text-white", children: count }) : null
         ]
       }
     ),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `line-clamp-2 w-full text-center text-[clamp(10.5px,.85vw,14px)] font-medium leading-tight text-white ${TEXT_SHADOW}`, children: label })
+    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `line-clamp-2 w-full text-center text-[clamp(10.5px,.82vw,13px)] font-medium leading-tight text-white/85 ${TEXT_SHADOW}`, children: label })
   ] });
 }
 function ProfileScreen({ target, backLabel, onBack, onOpenSkins, onOpenInventory, onRequestLogin }) {

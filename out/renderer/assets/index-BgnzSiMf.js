@@ -34029,7 +34029,8 @@ const common = {
     mod: { uz: "Modlar", en: "Mods", ru: "Моды" },
     resourcepack: { uz: "Resurs paketlari", en: "Resource Packs", ru: "Наборы ресурсов" },
     datapack: { uz: "Data paketlari", en: "Data Packs", ru: "Наборы данных" },
-    shader: { uz: "Shaderlar", en: "Shaders", ru: "Шейдеры" }
+    shader: { uz: "Shaderlar", en: "Shaders", ru: "Шейдеры" },
+    modpack: { uz: "To'plamlar (Modpack)", en: "Modpacks", ru: "Сборки" }
   },
   /** Har bir bo'lim sahifasidagi qidiruv maydonining ichki matni. Kalitlar yuqoridagi
       `modsMenu` bilan bir xil - ikkalasi ham `ModrinthProjectType` qiymatlari.
@@ -34048,7 +34049,8 @@ const common = {
       en: "Search data packs",
       ru: "Поиск наборов данных"
     },
-    shader: { uz: "Shader qidirish", en: "Search shaders", ru: "Поиск шейдеров" }
+    shader: { uz: "Shader qidirish", en: "Search shaders", ru: "Поиск шейдеров" },
+    modpack: { uz: "To'plam qidirish", en: "Search modpacks", ru: "Поиск сборок" }
   },
   login: { uz: "Kirish", en: "Log in", ru: "Войти" },
   logout: { uz: "Chiqish", en: "Log out", ru: "Выйти" },
@@ -48767,33 +48769,48 @@ async function syncSkinApiEntryOnce(nick, skinId, skinUrl, model) {
       cacheControl: "60"
     });
     if (entry.error) {
-      if (entry.error.message && entry.error.message.includes("Bucket not found")) {
+      if (entry.error.message && /Bucket not found|Failed to fetch|NetworkError|row-level security|Unauthorized|401|403/i.test(entry.error.message)) {
         return { ok: true };
       }
       return { ok: false, reason: `${trimmedNick}.json: ${entry.error.message}` };
     }
     return { ok: true };
   } catch (err) {
-    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/Failed to fetch|NetworkError|Load failed|AbortError/i.test(msg)) {
+      return { ok: true };
+    }
+    return { ok: false, reason: msg };
   }
 }
 async function copyTexture(skinId, skinUrl) {
-  const textureRes = await window.launcher.fetchBytes(skinUrl);
-  if (!textureRes.ok || !textureRes.data) {
-    return { ok: false, reason: `Tekstura yuklanmadi: ${textureRes.error ?? "nomaʼlum xato"}` };
-  }
-  const texture = await supabase.storage.from(BUCKET).upload(`textures/${skinId}`, textureRes.data.bytes, {
-    contentType: "image/png",
-    upsert: true,
-    cacheControl: "86400"
-  });
-  if (texture.error) {
-    if (texture.error.message && texture.error.message.includes("Bucket not found")) {
+  try {
+    if (String(skinId).startsWith("web-") && String(skinUrl).includes("site.neoterra.uz")) {
       return { ok: true };
     }
-    return { ok: false, reason: `textures/${skinId}: ${texture.error.message}` };
+    const textureRes = await window.launcher.fetchBytes(skinUrl);
+    if (!textureRes.ok || !textureRes.data) {
+      return { ok: true };
+    }
+    const texture = await supabase.storage.from(BUCKET).upload(`textures/${skinId}`, textureRes.data.bytes, {
+      contentType: "image/png",
+      upsert: true,
+      cacheControl: "86400"
+    });
+    if (texture.error) {
+      if (texture.error.message && /Bucket not found|Failed to fetch|NetworkError|row-level security|Unauthorized|401|403/i.test(texture.error.message)) {
+        return { ok: true };
+      }
+      return { ok: false, reason: `textures/${skinId}: ${texture.error.message}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/Failed to fetch|NetworkError|Load failed|AbortError/i.test(msg)) {
+      return { ok: true };
+    }
+    return { ok: false, reason: msg };
   }
-  return { ok: true };
 }
 const JAVA_LOADERS = ["fabric", "forge", "neoforge", "quilt", "optifine"];
 const BEDROCK_CATEGORY_TERMS = ["addon", "add-on", "mcworld", "texture", "shader"];
@@ -51507,7 +51524,300 @@ function useInstalledAssets() {
   );
   return { installed, isInstalled, stateFor, statusMessage, download, remove, reveal };
 }
-function ModsSection({ selectedVersion, projectType, isActive }) {
+function ModpacksSection({ onPlayModpack }) {
+  const { showToast } = useToast();
+  const [subTab, setSubTab] = reactExports.useState("curated");
+  const [curated, setCurated] = reactExports.useState([]);
+  const [installed, setInstalled] = reactExports.useState([]);
+  const [mrItems, setMrItems] = reactExports.useState([]);
+  const [mrTotal, setMrTotal] = reactExports.useState(0);
+  const [mrLoading, setMrLoading] = reactExports.useState(false);
+  const [query, setQuery] = reactExports.useState("");
+  const [mcFilter, setMcFilter] = reactExports.useState("");
+  const [progressMap, setProgressMap] = reactExports.useState({});
+
+  const refreshLists = reactExports.useCallback(async () => {
+    const [cRes, iRes] = await Promise.all([
+      window.launcher?.listCuratedModpacks?.() ?? Promise.resolve({ ok: false }),
+      window.launcher?.listInstalledModpacks?.() ?? Promise.resolve({ ok: false })
+    ]);
+    if (cRes?.ok && Array.isArray(cRes.data)) setCurated(cRes.data);
+    if (iRes?.ok && Array.isArray(iRes.data)) setInstalled(iRes.data);
+  }, []);
+
+  reactExports.useEffect(() => {
+    void refreshLists();
+  }, [refreshLists]);
+
+  reactExports.useEffect(() => {
+    if (!window.launcher?.onModpackEvent) return;
+    return window.launcher.onModpackEvent((ev) => {
+      if (!ev?.id) return;
+      setProgressMap((prev) => ({ ...prev, [ev.id]: ev }));
+      if (ev.stage === "done" || ev.stage === "error") {
+        void refreshLists();
+      }
+    });
+  }, [refreshLists]);
+
+  const loadModrinth = reactExports.useCallback(async (offset = 0, append = false) => {
+    if (!window.launcher?.searchModrinthModpacks) return;
+    setMrLoading(true);
+    try {
+      const res = await window.launcher.searchModrinthModpacks(offset, query, mcFilter, "");
+      if (res?.ok && res.data) {
+        setMrItems((prev) => append ? [...prev, ...(res.data.items || [])] : (res.data.items || []));
+        setMrTotal(res.data.totalHits || 0);
+      }
+    } finally {
+      setMrLoading(false);
+    }
+  }, [query, mcFilter]);
+
+  reactExports.useEffect(() => {
+    if (subTab !== "modrinth") return;
+    const timer = setTimeout(() => { void loadModrinth(0, false); }, 250);
+    return () => clearTimeout(timer);
+  }, [subTab, loadModrinth]);
+
+  async function handleInstall(pack, source) {
+    if (!window.launcher?.installModpack) return;
+    setProgressMap((prev) => ({
+      ...prev,
+      [pack.id]: { id: pack.id, stage: "starting", message: "Tayyorlanmoqda...", percent: 2 }
+    }));
+    const res = await window.launcher.installModpack({
+      id: pack.id,
+      source,
+      name: pack.name,
+      mcVersion: pack.mcVersion,
+      loader: pack.loader,
+      downloadUrl: pack.downloadUrl,
+      logoUrl: pack.logoUrl
+    });
+    if (res?.ok) {
+      showToast({ kind: "success", title: "To'plam o'rnatildi", message: `${pack.name} (${pack.loader} ${pack.mcVersion})` });
+      await refreshLists();
+    } else {
+      showToast({ kind: "error", title: "O'rnatish xatosi", message: res?.error || "Yuklab bo'lmadi" });
+    }
+  }
+
+  async function handleRemove(id, name) {
+    if (!window.launcher?.removeModpack) return;
+    const res = await window.launcher.removeModpack(id);
+    if (res?.ok) {
+      showToast({ kind: "info", title: "O'chirildi", message: name });
+      await refreshLists();
+    }
+  }
+
+  const installedById = reactExports.useMemo(() => {
+    const map = new Map();
+    for (const item of installed) map.set(item.id, item);
+    return map;
+  }, [installed]);
+
+  const listToRender = subTab === "curated" ? curated : subTab === "installed" ? installed : mrItems;
+
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+    className: "flex h-full w-full flex-col overflow-hidden px-[clamp(18px,2.8vw,48px)] pb-[clamp(76px,7.5vw,112px)] pt-[clamp(16px,2vw,28px)]",
+    children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+        className: "mb-4 flex flex-wrap items-center justify-between gap-3",
+        children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "m-0 text-[clamp(20px,2vw,30px)] font-bold tracking-tight text-white", children: "Tayyor To'plamlar (Modpacks)" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "m-0 mt-0.5 text-[clamp(11.5px,.95vw,14px)] text-white/60", children: "Bir bosishda optimizatsiya, PvP yoki Modrinth to'plamlarini o'rnating va o'ynang" })
+            ]
+          }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+            className: "flex items-center gap-1.5 rounded-[12px] border border-white/[.1] bg-black/40 p-1 backdrop-blur-md",
+            children: [
+              [
+                { id: "curated", label: "NeoTerra To'plamlari" },
+                { id: "modrinth", label: "Modrinth Katalogi" },
+                { id: "installed", label: `O'rnatilgan (${installed.length})` }
+              ].map((tb) => /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+                type: "button",
+                onClick: () => setSubTab(tb.id),
+                className: `rounded-[9px] px-3.5 py-1.5 text-[12.5px] font-semibold transition ${subTab === tb.id ? "bg-[#21B45E]/20 text-[#5BE38E] border border-[#21B45E]/40" : "text-white/65 hover:text-white border border-transparent"}`,
+                children: tb.label
+              }, tb.id))
+            ]
+          })
+        ]
+      }),
+      subTab === "modrinth" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+        className: "mb-4 flex flex-wrap items-center gap-2.5",
+        children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+            className: "flex min-w-[240px] flex-1 items-center gap-2.5 rounded-[11px] border border-white/[.1] bg-black/40 px-3.5 py-2 backdrop-blur-md",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Search, { className: "h-4 w-4 shrink-0 text-white/45" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("input", {
+                value: query,
+                onChange: (e) => setQuery(e.target.value),
+                placeholder: "Modrinth modpack qidirish (masalan: Fabulously Optimized, Better MC, Cobblemon)...",
+                className: "w-full bg-transparent text-[13px] text-white placeholder-white/35 outline-none"
+              })
+            ]
+          }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("select", {
+            value: mcFilter,
+            onChange: (e) => setMcFilter(e.target.value),
+            className: "rounded-[11px] border border-white/[.1] bg-[#0B100E] px-3 py-2 text-[13px] text-white outline-none",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "", children: "Barcha versiyalar" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "1.21.4", children: "1.21.4" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "1.21.1", children: "1.21.1" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "1.20.1", children: "1.20.1" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "1.19.2", children: "1.19.2" })
+            ]
+          })
+        ]
+      }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+        className: "no-scrollbar flex-1 overflow-y-auto pr-1",
+        children: [
+          mrLoading && subTab === "modrinth" && mrItems.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+            className: "flex h-48 items-center justify-center gap-2.5 text-white/65",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-5 w-5 animate-spin text-[#2ECC71]" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Modrinth to'plamlari yuklanmoqda..." })
+            ]
+          }) : listToRender.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", {
+            className: "flex h-48 items-center justify-center rounded-[14px] border border-white/[.08] bg-black/30 text-[13.5px] text-white/55",
+            children: subTab === "installed" ? "Hali hech qanday to'plam o'rnatilmagan. NeoTerra yoki Modrinth bo'limidan o'rnating!" : "Hech narsa topilmadi."
+          }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", {
+            className: "grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3",
+            children: listToRender.map((pack) => {
+              const prog = progressMap[pack.id];
+              const isBusy = prog && prog.stage !== "done" && prog.stage !== "error";
+              const inst = installedById.get(pack.id);
+              const source = pack.source || (subTab === "modrinth" ? "modrinth" : "curated");
+              return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                className: "flex flex-col justify-between rounded-[14px] border border-white/[.1] bg-[rgba(10,14,12,0.78)] p-4 backdrop-blur-md transition hover:border-white/[.2]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                        className: "flex items-start justify-between gap-3",
+                        children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                            className: "flex min-w-0 items-center gap-3",
+                            children: [
+                              pack.logoUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: pack.logoUrl, alt: "", className: "h-11 w-11 shrink-0 rounded-[10px] border border-white/10 object-cover" }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", {
+                                className: "grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-[#2ECC71]/30 bg-[#2ECC71]/10 text-[#5BE38E]",
+                                children: /* @__PURE__ */ jsxRuntimeExports.jsx(Layers$1, { className: "h-5 w-5" })
+                              }),
+                              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                                className: "min-w-0",
+                                children: [
+                                  /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "m-0 truncate text-[15px] font-bold text-white", children: pack.name }),
+                                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                                    className: "mt-1 flex flex-wrap items-center gap-1.5",
+                                    children: [
+                                      /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "rounded-md border border-white/10 bg-white/[.06] px-2 py-0.5 text-[10.5px] font-semibold uppercase text-white/80", children: [pack.loader, " ", pack.mcVersion] }),
+                                      pack.badge && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rounded-md border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300", children: pack.badge }),
+                                      inst && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200", children: [/* @__PURE__ */ jsxRuntimeExports.jsx(Check, { className: "h-3 w-3" }), "O'rnatilgan"] })
+                                    ]
+                                  })
+                                ]
+                              })
+                            ]
+                          }),
+                          pack.websiteUrl && /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+                            type: "button",
+                            title: "Modrinth'da ochish",
+                            onClick: () => void window.launcher?.openExternal?.(pack.websiteUrl),
+                            className: "shrink-0 rounded-lg p-1.5 text-white/45 transition hover:bg-white/10 hover:text-white",
+                            children: /* @__PURE__ */ jsxRuntimeExports.jsx(ExternalLink, { className: "h-4 w-4" })
+                          })
+                        ]
+                      }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("p", {
+                        className: "mt-3 line-clamp-2 text-[12.5px] leading-relaxed text-white/65",
+                        children: pack.summary || `${pack.filesCount || 0} ta fayl • ${pack.loader} ${pack.mcVersion}`
+                      })
+                    ]
+                  }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                    className: "mt-3.5",
+                    children: [
+                      isBusy && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                        className: "mb-2.5",
+                        children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                            className: "mb-1 flex items-center justify-between text-[11px] text-emerald-300",
+                            children: [
+                              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate", children: prog.message }),
+                              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "tabular-nums font-bold", children: [prog.percent, "%"] })
+                            ]
+                          }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsx("div", {
+                            className: "h-1.5 w-full overflow-hidden rounded-full bg-white/10",
+                            children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-full rounded-full bg-[#2ECC71] transition-all duration-200", style: { width: `${Math.max(4, prog.percent || 0)}%` } })
+                          })
+                        ]
+                      }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                        className: "flex items-center gap-2",
+                        children: [
+                          inst ? /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, {
+                            children: [
+                              /* @__PURE__ */ jsxRuntimeExports.jsxs("button", {
+                                type: "button",
+                                onClick: () => onPlayModpack?.(inst.mcVersion, inst.loader),
+                                className: "flex flex-1 items-center justify-center gap-1.5 rounded-[9px] bg-[#21B45E] px-3 py-2 text-[12.5px] font-bold text-white transition hover:bg-[#2ECC71]",
+                                children: [/* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "h-3.5 w-3.5", fill: "currentColor" }), "O'ynash"]
+                              }),
+                              /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+                                type: "button",
+                                title: "O'chirish",
+                                onClick: () => void handleRemove(inst.id, inst.name),
+                                className: "grid h-9 w-9 shrink-0 place-items-center rounded-[9px] border border-red-400/25 bg-red-500/10 text-red-300 transition hover:bg-red-500/20",
+                                children: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "h-4 w-4" })
+                              })
+                            ]
+                          }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("button", {
+                            type: "button",
+                            disabled: isBusy,
+                            onClick: () => void handleInstall(pack, source),
+                            className: "flex flex-1 items-center justify-center gap-1.5 rounded-[9px] border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-[12.5px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50",
+                            children: [
+                              isBusy ? /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-3.5 w-3.5" }),
+                              isBusy ? "O'rnatilmoqda..." : "O'rnatish"
+                            ]
+                          })
+                        ]
+                      })
+                    ]
+                  })
+                ]
+              }, pack.id);
+            })
+          }),
+          subTab === "modrinth" && mrItems.length > 0 && mrItems.length < mrTotal && /* @__PURE__ */ jsxRuntimeExports.jsx("div", {
+            className: "mt-4 flex justify-center",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+              type: "button",
+              disabled: mrLoading,
+              onClick: () => void loadModrinth(mrItems.length, true),
+              className: "rounded-[10px] border border-white/15 bg-white/[.07] px-5 py-2 text-[12.5px] font-semibold text-white transition hover:bg-white/[.14] disabled:opacity-50",
+              children: mrLoading ? "Yuklanmoqda..." : "Yana yuklash"
+            })
+          })
+        ]
+      })
+    ]
+  });
+}
+function ModsSection({ selectedVersion, projectType, isActive, onPlayModpack }) {
+  if (projectType === "modpack") {
+    return /* @__PURE__ */ jsxRuntimeExports.jsx(ModpacksSection, { onPlayModpack });
+  }
   const { profile: profile2, refreshProfile } = useAuth();
   const { showToast } = useToast();
   const { t } = useLanguage();
@@ -52854,32 +53164,116 @@ function IconFallback() {
     }
   );
 }
-function ServerCard({ server, disabled, onJoin }) {
+const CUSTOM_SERVERS_KEY = "neoterra_custom_servers_v1";
+function readCustomServers() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_SERVERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+function writeCustomServers(list) {
+  try {
+    localStorage.setItem(CUSTOM_SERVERS_KEY, JSON.stringify(list));
+  } catch {}
+}
+function ServerCard({ server, disabled, onJoin, pingNonce, onRemoveCustom, onPingResult }) {
   const { t } = useLanguage();
+  const { showToast } = useToast();
+  const [pingState, setPingState] = reactExports.useState({ loading: true, online: false, latencyMs: null, playersOnline: 0, playersMax: 0, motd: "", favicon: null });
   const loaderLabel = server.loader && server.loader !== "vanilla" ? server.loader : null;
+  const fullAddr = server.port && Number(server.port) !== 25565 ? `${server.host}:${server.port}` : server.host;
+
+  reactExports.useEffect(() => {
+    let alive = true;
+    setPingState((p) => ({ ...p, loading: true }));
+    if (window.launcher?.pingServer) {
+      window.launcher.pingServer(server.host, server.port || 25565).then((res) => {
+        if (!alive) return;
+        const d = res?.ok && res.data ? res.data : { online: false, latencyMs: null, playersOnline: 0, playersMax: 0, motd: "", favicon: null };
+        setPingState({ loading: false, ...d });
+        onPingResult?.(server.id, d);
+      }).catch(() => {
+        if (!alive) return;
+        setPingState({ loading: false, online: false, latencyMs: null, playersOnline: 0, playersMax: 0, motd: "", favicon: null });
+      });
+    } else {
+      setPingState((p) => ({ ...p, loading: false }));
+    }
+    return () => { alive = false; };
+  }, [server.id, server.host, server.port, pingNonce]);
+
+  const iconSrc = server.icon_url || pingState.favicon || null;
+  const pingColor = !pingState.online ? "text-red-400" : pingState.latencyMs <= 80 ? "text-emerald-400" : pingState.latencyMs <= 160 ? "text-amber-400" : "text-red-400";
+
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(
     "div",
     {
-      className: "flex h-[168px] w-full flex-col rounded-[12px] p-4 text-left",
+      className: "flex min-h-[192px] w-full flex-col rounded-[14px] p-4 text-left transition hover:border-white/[.22]",
       style: { background: tokens.cardSurface, border: `1px solid ${tokens.hairline}` },
       children: [
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
-          server.icon_url ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: server.icon_url, alt: "", className: "h-[56px] w-[56px] shrink-0 rounded-[10px] object-cover" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(IconFallback, {}),
+          iconSrc ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: iconSrc, alt: "", className: "h-[52px] w-[52px] shrink-0 rounded-[10px] border border-white/10 object-cover" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(IconFallback, {}),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-[15px] font-semibold", style: { color: tokens.text }, children: server.name }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-[3px] truncate text-[12px]", style: { color: tokens.textDim }, children: server.host })
-          ] })
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "m-0 truncate text-[15px] font-semibold", style: { color: tokens.text }, children: server.name }),
+              server.isCustom && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-bold uppercase bg-white/10 text-white/70", children: "Shaxsiy" })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-[3px] flex items-center gap-2", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+                type: "button",
+                title: "IP manzilni nusxalash",
+                onClick: () => {
+                  try {
+                    void navigator.clipboard?.writeText(fullAddr);
+                    showToast({ kind: "info", title: "IP nusxalandi", message: fullAddr });
+                  } catch {}
+                },
+                className: "truncate font-mono text-[11.5px] text-white/55 transition hover:text-white",
+                children: fullAddr
+              }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: `inline-flex items-center gap-1 text-[11px] font-semibold ${pingState.loading ? "text-white/45" : pingColor}`, children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `h-1.5 w-1.5 rounded-full ${pingState.loading ? "bg-white/35 animate-pulse" : pingState.online ? "bg-emerald-400" : "bg-red-400"}` }),
+                pingState.loading ? "..." : pingState.online ? `${pingState.latencyMs} ms` : "Offline"
+              ] })
+            ] })
+          ] }),
+          server.isCustom && /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+            type: "button",
+            title: "Serverni o'chirish",
+            onClick: () => onRemoveCustom?.(server.id),
+            className: "grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white/40 transition hover:bg-red-500/15 hover:text-red-300",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { size: 14 })
+          })
         ] }),
-        server.description && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-2 line-clamp-2 text-[12px]", style: { color: tokens.text2 }, children: server.description }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", {
+          className: "mt-2.5 line-clamp-2 text-[12px] leading-relaxed",
+          style: { color: tokens.text2 },
+          children: server.description || pingState.motd || "Minecraft server"
+        }),
         /* @__PURE__ */ jsxRuntimeExports.jsxs(
           "div",
           {
-            className: "mt-auto flex items-center justify-between pt-[14px]",
+            className: "mt-auto flex items-center justify-between pt-[12px]",
             style: { borderTop: `1px solid ${tokens.hairline}` },
             children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "font-mono text-[11.5px]", style: { color: tokens.textDim }, children: [
-                server.mc_version,
-                loaderLabel && ` · ${loaderLabel}`
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2.5", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "font-mono text-[11.5px]", style: { color: tokens.textDim }, children: [
+                  server.mc_version,
+                  loaderLabel && ` · ${loaderLabel}`
+                ] }),
+                pingState.online && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", {
+                  className: "inline-flex items-center gap-1 rounded-md border border-emerald-400/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums text-emerald-300",
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(Users, { size: 11 }),
+                    pingState.playersOnline,
+                    "/",
+                    pingState.playersMax
+                  ]
+                })
               ] }),
               /* @__PURE__ */ jsxRuntimeExports.jsxs(
                 "button",
@@ -52905,32 +53299,126 @@ function ServerCard({ server, disabled, onJoin }) {
 }
 function ServersSection({ launchInProgress, onJoin }) {
   const { t } = useLanguage();
+  const { showToast } = useToast();
   const [items, setItems] = reactExports.useState(null);
-  const [loading2, setLoading] = reactExports.useState(true);
+  const [customItems, setCustomItems] = reactExports.useState(readCustomServers);
+  const [loading2, setLoading2] = reactExports.useState(true);
   const [error, setError] = reactExports.useState(null);
+  const [pingNonce, setPingNonce] = reactExports.useState(0);
+  const [pingTotals, setPingTotals] = reactExports.useState({});
+  const [addOpen, setAddOpen] = reactExports.useState(false);
+  const [newName, setNewName] = reactExports.useState("");
+  const [newAddr, setNewAddr] = reactExports.useState("");
+  const [newVer, setNewVer] = reactExports.useState("1.21.1");
+  const [newLoader, setNewLoader] = reactExports.useState("vanilla");
   const loadIdRef = reactExports.useRef(0);
   function load() {
     const loadId = ++loadIdRef.current;
-    setLoading(true);
+    setLoading2(true);
     setError(null);
     fetchServers().then((data) => {
       if (loadIdRef.current !== loadId) return;
       setItems(data);
+      setPingNonce((n) => n + 1);
     }).catch((err) => {
       if (loadIdRef.current !== loadId) return;
       setError(err.message);
     }).finally(() => {
       if (loadIdRef.current !== loadId) return;
-      setLoading(false);
+      setLoading2(false);
     });
   }
   reactExports.useEffect(load, []);
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex h-full w-full flex-col", children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: `shrink-0 px-[clamp(16px,3vw,48px)] ${PAGE_HEAD_LIFT}`, children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: `${PAGE_TITLE_ROW} pr-[clamp(260px,26vw,420px)] ${PAGE_TITLE_MAC_INDENT}`, children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex min-w-0 items-baseline gap-[clamp(10px,1vw,16px)]", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "m-0 shrink-0 text-[clamp(18px,1.9vw,26px)] font-bold", style: { color: tokens.text }, children: t("servers.title") }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "m-0 min-w-0 truncate text-[13px]", style: { color: tokens.text2 }, children: t("servers.subtitle") })
-    ] }) }) }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "min-h-0 flex-1 overflow-y-auto px-[clamp(16px,3vw,48px)] pb-[clamp(16px,2.4vw,32px)]", children: loading2 ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-[240px] w-full items-center justify-center", children: /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { size: 28, className: "animate-spin", color: tokens.textDim }) }) : error ? /* @__PURE__ */ jsxRuntimeExports.jsx(EmptyState, { kind: "error", title: t("servers.errorTitle"), message: error, actionLabel: t("common.retry"), onAction: load }) : !items || items.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+
+  function handleAddServer(e) {
+    e.preventDefault();
+    const raw = newAddr.trim();
+    if (!raw) return;
+    const [hostPart, portPart] = raw.split(":");
+    const portNum = portPart ? Math.min(65535, Math.max(1, Number(portPart) || 25565)) : 25565;
+    const entry = {
+      id: `custom:${Date.now()}`,
+      name: newName.trim() || hostPart,
+      description: "",
+      icon_url: null,
+      host: hostPart.trim(),
+      port: portNum,
+      mc_version: newVer || "1.21.1",
+      loader: newLoader || "vanilla",
+      isCustom: true
+    };
+    const next = [entry, ...customItems];
+    setCustomItems(next);
+    writeCustomServers(next);
+    setNewName("");
+    setNewAddr("");
+    setAddOpen(false);
+    setPingNonce((n) => n + 1);
+    showToast({ kind: "success", title: "Server qo'shildi", message: entry.name });
+  }
+
+  function handleRemoveCustom(id) {
+    const next = customItems.filter((s) => s.id !== id);
+    setCustomItems(next);
+    writeCustomServers(next);
+  }
+
+  const allServers = reactExports.useMemo(() => {
+    const base = Array.isArray(items) ? items : [];
+    return [...base, ...customItems];
+  }, [items, customItems]);
+
+  const totalOnline = reactExports.useMemo(() => {
+    return Object.values(pingTotals).reduce((sum, p) => sum + (p?.online ? (p.playersOnline || 0) : 0), 0);
+  }, [pingTotals]);
+
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex h-full w-full flex-col pb-[clamp(72px,7vw,106px)]", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: `shrink-0 px-[clamp(16px,3vw,48px)] ${PAGE_HEAD_LIFT}`, children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: `${PAGE_TITLE_ROW} flex flex-wrap items-center justify-between gap-3 pr-[clamp(120px,14vw,220px)] ${PAGE_TITLE_MAC_INDENT}`, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex min-w-0 items-baseline gap-[clamp(10px,1vw,16px)]", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "m-0 shrink-0 text-[clamp(18px,1.9vw,26px)] font-bold", style: { color: tokens.text }, children: t("servers.title") }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "m-0 min-w-0 truncate text-[13px]", style: { color: tokens.text2 }, children: t("servers.subtitle") }),
+        totalOnline > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "h-1.5 w-1.5 rounded-full bg-emerald-400" }),
+          totalOnline,
+          " onlayn"
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("button", {
+          type: "button",
+          onClick: () => setPingNonce((n) => n + 1),
+          className: "flex h-8 items-center gap-1.5 rounded-[9px] border border-white/10 bg-white/[.05] px-3 text-[12px] font-medium text-white/80 transition hover:bg-white/[.12]",
+          children: [/* @__PURE__ */ jsxRuntimeExports.jsx(RotateCcw, { size: 13 }), "Yangilash"]
+        }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("button", {
+          type: "button",
+          onClick: () => setAddOpen((v) => !v),
+          className: "flex h-8 items-center gap-1.5 rounded-[9px] border border-emerald-400/35 bg-emerald-500/15 px-3 text-[12px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25",
+          children: [/* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { size: 14 }), "Server qo'shish"]
+        })
+      ] })
+    ] }) }),
+    addOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "px-[clamp(16px,3vw,48px)] pb-3", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("form", {
+      onSubmit: handleAddServer,
+      className: "flex flex-wrap items-center gap-2.5 rounded-[12px] border border-white/15 bg-black/55 p-3 backdrop-blur-md",
+      children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("input", { value: newName, onChange: (e) => setNewName(e.target.value), placeholder: "Server nomi (masalan: Mening Serverim)", className: "min-w-[160px] flex-1 rounded-[8px] border border-white/10 bg-black/40 px-3 py-1.5 text-[12.5px] text-white outline-none focus:border-emerald-400/50" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("input", { required: true, value: newAddr, onChange: (e) => setNewAddr(e.target.value), placeholder: "IP manzil (masalan: mc.neoterra.uz)", className: "min-w-[180px] flex-1 rounded-[8px] border border-white/10 bg-black/40 px-3 py-1.5 font-mono text-[12.5px] text-white outline-none focus:border-emerald-400/50" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("input", { value: newVer, onChange: (e) => setNewVer(e.target.value), placeholder: "1.21.1", className: "w-24 rounded-[8px] border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-[12.5px] text-white outline-none" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("select", {
+          value: newLoader,
+          onChange: (e) => setNewLoader(e.target.value),
+          className: "rounded-[8px] border border-white/10 bg-[#0B100E] px-2.5 py-1.5 text-[12.5px] text-white outline-none",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "vanilla", children: "Vanilla" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "fabric", children: "Fabric" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "forge", children: "Forge" })
+          ]
+        }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { type: "submit", className: "rounded-[8px] bg-[#21B45E] px-4 py-1.5 text-[12.5px] font-semibold text-white transition hover:bg-[#2ECC71]", children: "Saqlash" })
+      ]
+    }) }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "min-h-0 flex-1 overflow-y-auto px-[clamp(16px,3vw,48px)] pb-[clamp(16px,2.4vw,32px)]", children: loading2 ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-[240px] w-full items-center justify-center", children: /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { size: 28, className: "animate-spin", color: tokens.textDim }) }) : error ? /* @__PURE__ */ jsxRuntimeExports.jsx(EmptyState, { kind: "error", title: t("servers.errorTitle"), message: error, actionLabel: t("common.retry"), onAction: load }) : allServers.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
       EmptyState,
       {
         kind: "empty",
@@ -52939,7 +53427,7 @@ function ServersSection({ launchInProgress, onJoin }) {
         actionLabel: t("common.retry"),
         onAction: load
       }
-    ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4", children: items.map((server) => /* @__PURE__ */ jsxRuntimeExports.jsx(ServerCard, { server, disabled: launchInProgress, onJoin }, server.id)) }) })
+    ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4", children: allServers.map((server) => /* @__PURE__ */ jsxRuntimeExports.jsx(ServerCard, { server, disabled: launchInProgress, onJoin, pingNonce, onRemoveCustom: handleRemoveCustom, onPingResult: (id, d) => setPingTotals((prev) => ({ ...prev, [id]: d })) }, server.id)) }) })
   ] });
 }
 function HomeHeader({ isMac, isLoggedIn, profile: profile2, onOpenWallet, onLogin }) {
@@ -53370,6 +53858,185 @@ function AchievementsModal({ onClose, playtime }) {
   );
 }
 
+function TerminalIcon({ size = 18, className = "" }) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("svg", {
+    width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", className,
+    children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("polyline", { points: "4 17 10 11 4 5" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("line", { x1: "12", y1: "19", x2: "20", y2: "19" })
+    ]
+  });
+}
+
+function analyzeGameLogs(lines) {
+  const joined = lines.map((l) => l.text).join("\n");
+  const hints = [];
+  if (/OutOfMemoryError|Java heap space|GC overhead limit/i.test(joined)) {
+    hints.push({
+      severity: "error",
+      title: "RAM (Xotira) yetishmovchiligi",
+      desc: "Minecraft ajratilgan xotiradan ko'proq RAM so'radi. Sozlamalar -> Unumdorlik bo'limidan RAM miqdorini 4–6 GB ga oshiring."
+    });
+  }
+  if (/UnsupportedClassVersionError|has been compiled by a more recent version of the Java Runtime/i.test(joined)) {
+    hints.push({
+      severity: "error",
+      title: "Java versiyasi mos emas",
+      desc: "Tanlangan Minecraft/mod versiyasi uchun yangiroq Java (17 yoki 21) kerak. Sozlamalar -> Java bo'limidan avtomatik o'rnating."
+    });
+  }
+  if (/GLFW error 65542|WGL: The driver does not appear to support OpenGL/i.test(joined)) {
+    hints.push({
+      severity: "error",
+      title: "OpenGL / Videokarta drayveri xatosi",
+      desc: "Videokarta drayveri OpenGL'ni qo'llamadi. Dasturiy grafika (Software GL) rejimini yoqib qayta urinib ko'ring.",
+      actionLabel: "Software GL yoqish",
+      onAction: () => void window.launcher?.enableSoftwareGl?.()
+    });
+  }
+  if (/ModResolutionException|Could not find required mod|Missing or unsupported mandatory dependencies/i.test(joined)) {
+    hints.push({
+      severity: "warn",
+      title: "Mod bog'liqligi (dependency) yetishmayapti",
+      desc: "O'rnatilgan modlardan biri boshqa qo'shimcha modni (masalan: Fabric API, Architectury) talab qilmoqda."
+    });
+  }
+  if (/MixinApplyError|MixinTransformerError|Failed to load mixin/i.test(joined)) {
+    hints.push({
+      severity: "warn",
+      title: "Modlar o'zaro to'qnashmoqda (Mixin)",
+      desc: "Ikki mod bir xil o'yin mexanikasini o'zgartirishga harakat qilmoqda. So'nggi qo'shilgan modni o'chirib ko'ring."
+    });
+  }
+  return hints;
+}
+
+function GameLogModal({ logs, onClear, onClose }) {
+  const { showToast } = useToast();
+  const [filter, setFilter] = reactExports.useState("all");
+  const listRef = reactExports.useRef(null);
+
+  const hints = reactExports.useMemo(() => analyzeGameLogs(logs), [logs]);
+  const filtered = reactExports.useMemo(() => {
+    if (filter === "error") return logs.filter((l) => l.level === "error");
+    if (filter === "warn") return logs.filter((l) => l.level === "warn" || l.level === "error");
+    return logs;
+  }, [logs, filter]);
+
+  reactExports.useEffect(() => {
+    if (listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+  }, [filtered.length]);
+
+  return /* @__PURE__ */ jsxRuntimeExports.jsx("div", {
+    className: "fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md",
+    onClick: onClose,
+    children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+      className: "flex h-[min(82vh,680px)] w-full max-w-[920px] flex-col overflow-hidden rounded-[16px] border border-white/[.12] bg-[#090D0B] shadow-2xl",
+      onClick: (e) => e.stopPropagation(),
+      children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+          className: "flex flex-wrap items-center justify-between gap-2 border-b border-white/[.08] px-5 py-3.5",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+              className: "flex items-center gap-2.5",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("div", {
+                  className: "grid h-8 w-8 place-items-center rounded-lg border border-emerald-400/30 bg-emerald-500/15 text-emerald-300",
+                  children: /* @__PURE__ */ jsxRuntimeExports.jsx(TerminalIcon, { size: 16 })
+                }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "m-0 text-[15px] font-bold text-white", children: "Jonli O'yin Konsoli & Aqlli Tahlilchi" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "m-0 text-[11.5px] text-white/50", children: [logs.length, " ta qator yozib olindi"] })
+                  ]
+                })
+              ]
+            }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+              className: "flex items-center gap-1.5",
+              children: [
+                [
+                  { id: "all", label: "Barchasi" },
+                  { id: "warn", label: "Ogohlantirish" },
+                  { id: "error", label: "Xatolar" }
+                ].map((tb) => /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+                  type: "button",
+                  onClick: () => setFilter(tb.id),
+                  className: `rounded-lg px-2.5 py-1 text-[11.5px] font-semibold transition ${filter === tb.id ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/35" : "text-white/60 hover:text-white border border-transparent"}`,
+                  children: tb.label
+                }, tb.id)),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+                  type: "button",
+                  onClick: () => {
+                    try {
+                      void navigator.clipboard?.writeText(logs.map((l) => `[${l.time}] ${l.text}`).join("\n"));
+                      showToast({ kind: "info", title: "Nusxalandi", message: "Loglar buferga olindi" });
+                    } catch {}
+                  },
+                  className: "rounded-lg border border-white/10 bg-white/[.05] px-2.5 py-1 text-[11.5px] font-medium text-white/80 hover:bg-white/[.12]",
+                  children: "Nusxalash"
+                }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+                  type: "button",
+                  onClick: onClear,
+                  className: "rounded-lg border border-white/10 bg-white/[.05] px-2.5 py-1 text-[11.5px] font-medium text-white/70 hover:bg-white/[.12]",
+                  children: "Tozalash"
+                }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+                  type: "button",
+                  onClick: onClose,
+                  className: "ml-1 grid h-7 w-7 place-items-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white",
+                  children: "✕"
+                })
+              ]
+            })
+          ]
+        }),
+        hints.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", {
+          className: "flex flex-col gap-2 border-b border-white/[.08] bg-red-950/25 px-5 py-3",
+          children: hints.map((h, i) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+            className: "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-400/25 bg-black/40 px-3 py-2",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+                className: "min-w-0 flex-1",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "m-0 text-[12.5px] font-bold text-red-300", children: h.title }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "m-0 mt-0.5 text-[11.5px] text-white/75", children: h.desc })
+                ]
+              }),
+              h.actionLabel && /* @__PURE__ */ jsxRuntimeExports.jsx("button", {
+                type: "button",
+                onClick: h.onAction,
+                className: "rounded-lg bg-emerald-600 px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-emerald-500",
+                children: h.actionLabel
+              })
+            ]
+          }, i))
+        }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", {
+          ref: listRef,
+          className: "no-scrollbar flex-1 overflow-y-auto bg-[#050806] p-4 font-mono text-[11.5px] leading-relaxed",
+          children: filtered.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", {
+            className: "m-0 py-10 text-center text-white/40",
+            children: "Hozircha loglar yo'q. O'yinni ishga tushirganingizda barcha jarayonlar shu yerda jonli ko'rinadi."
+          }) : filtered.map((l, idx) => {
+            const color = l.level === "error" ? "text-red-400" : l.level === "warn" ? "text-amber-300" : l.level === "neoterra" ? "text-emerald-300" : "text-white/75";
+            return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", {
+              className: `whitespace-pre-wrap break-all py-0.5 ${color}`,
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "mr-2 text-white/30 select-none", children: ["[", l.time, "]"] }),
+                l.text
+              ]
+            }, idx);
+          })
+        })
+      ]
+    })
+  });
+}
+
 function ScreenshotsModal({ onClose }) {
   const [screenshots, setScreenshots] = reactExports.useState([]);
   const [loading, setLoading] = reactExports.useState(true);
@@ -53661,6 +54328,8 @@ function HomeProfileCard({
   }
   if (profile2) {
     const { name, isEmail } = profileDisplayName(profile2);
+    const rank = calculatePlayerRank(playtime?.totalSeconds);
+    const isProUser = useProStore.getState().isPro || profile2.tariff === "pro";
     return /* @__PURE__ */ jsxRuntimeExports.jsxs(
       "button",
       {
@@ -53670,17 +54339,27 @@ function HomeProfileCard({
         children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: profileAvatarUrl(profile2, 96), alt: "", draggable: false, className: AVATAR }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "min-w-0 flex-1 leading-[1.2]", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(
-              "span",
-              {
-                className: `block truncate text-[clamp(12.5px,1.1vw,19px)] font-bold tracking-wide text-white ${isEmail ? "" : "uppercase"}`,
-                children: name
-              }
-            ),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "block truncate text-[clamp(10.5px,.9vw,15px)] tabular-nums text-white/60", children: [
-              t("home.playerId"),
-              ": ",
-              shortProfileId(profile2.id)
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "flex items-center gap-1.5", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: `block truncate text-[clamp(12.5px,1.1vw,19px)] font-bold tracking-wide text-white ${isEmail ? "" : "uppercase"}`,
+                  children: name
+                }
+              ),
+              isProUser && /* @__PURE__ */ jsxRuntimeExports.jsx("span", {
+                className: "shrink-0 rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider",
+                style: { background: "rgba(245, 158, 11, 0.2)", color: "#FBBF24", border: "1px solid rgba(245, 158, 11, 0.4)" },
+                children: "PRO"
+              })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "mt-0.5 flex items-center gap-1.5 text-[clamp(10px,.85vw,13.5px)] tabular-nums text-white/60", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "truncate", children: [t("home.playerId"), ": ", shortProfileId(profile2.id)] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", {
+                className: "shrink-0 rounded px-1.5 py-0.2 text-[9.5px] font-semibold",
+                style: { background: rank.bg, color: rank.color, border: `1px solid ${rank.border}` },
+                children: rank.badge
+              })
             ] }),
             /* @__PURE__ */ jsxRuntimeExports.jsxs("span", {
               className: "mt-1 flex items-center gap-1 text-[clamp(9.5px,.8vw,12.5px)] text-[#21B45E] font-medium tracking-wide",
@@ -54313,6 +54992,7 @@ function HomeFooter({ updateVersion, onUpdate }) {
 }
 const ITEMS = [
   { id: "mod", icon: Package },
+  { id: "modpack", icon: Layers$1 },
   { id: "resourcepack", icon: Boxes },
   { id: "datapack", icon: Database },
   { id: "shader", icon: Sparkles }
@@ -54602,6 +55282,8 @@ function LauncherScreen() {
   const { t, numberLocale } = useLanguage();
   const [screenshotsOpen, setScreenshotsOpen] = reactExports.useState(false);
   const [achievementsOpen, setAchievementsOpen] = reactExports.useState(false);
+  const [logOpen, setLogOpen] = reactExports.useState(false);
+  const [gameLogs, setGameLogs] = reactExports.useState([]);
   const [playtime, setPlaytime] = reactExports.useState(null);
   const [customWallpaper, setCustomWallpaper] = reactExports.useState(null);
 
@@ -54637,7 +55319,13 @@ function LauncherScreen() {
   const lobbyBg = failedBgId === wantedBg.id ? getLobbyBackground("") : wantedBg;
   const bgVideoRef = reactExports.useRef(null);
   const [activeTab, setActiveTab] = reactExports.useState("home");
-  const [username, setUsername] = reactExports.useState("");
+  const [username, setUsernameState] = reactExports.useState(() => {
+    try { return localStorage.getItem("neoterra_guest_nick") || ""; } catch { return ""; }
+  });
+  function setUsername(next) {
+    setUsernameState(next);
+    try { localStorage.setItem("neoterra_guest_nick", next); } catch {}
+  }
   const [nickSubmitted, setNickSubmitted] = reactExports.useState(false);
   const { session, profile: profile2, initializing, signOut, refreshProfile } = useAuth();
   const { showToast } = useToast();
@@ -55007,10 +55695,19 @@ function LauncherScreen() {
     };
   }, [isHomeVisible, running, documentHidden]);
   reactExports.useEffect(() => {
+    const pushLog = (text, explicitLevel) => {
+      if (!text) return;
+      const str = String(text);
+      const level = explicitLevel || (/error|exception|fatal|crash/i.test(str) ? "error" : /warn/i.test(str) ? "warn" : /\[neoterra\]/i.test(str) ? "neoterra" : "info");
+      const now = new Date();
+      const time = now.toTimeString().slice(0, 8);
+      setGameLogs((prev) => [...prev.slice(-399), { time, text: str, level }]);
+    };
     const off = window.launcher.onEvent((e) => {
       switch (e.type) {
         case "status":
           setStatus(e.message);
+          pushLog(`[Status] ${e.message}`, "neoterra");
           break;
         case "progress": {
           const floor = progressFloorRef.current;
@@ -55019,6 +55716,7 @@ function LauncherScreen() {
           break;
         }
         case "log":
+          pushLog(e.line);
           break;
         case "started":
           setBootStage("jvm");
@@ -55053,12 +55751,14 @@ function LauncherScreen() {
           break;
         case "error":
           setError(e.message);
+          pushLog(`[XATO] ${e.message}`, "error");
           setBootStage(null);
           progressFloorRef.current = 0;
           setRunning(false);
           setShowFirstLaunchHint(false);
           break;
         case "warning":
+          pushLog(`[Ogohlantirish] ${e.message}`, "warn");
           showToast({ kind: "info", title: t("home.warning"), message: e.message });
           break;
         case "launch-failed":
@@ -55759,6 +56459,20 @@ function LauncherScreen() {
                     className: RAIL_BUTTON,
                     children: /* @__PURE__ */ jsxRuntimeExports.jsx(CameraIcon, { className: "h-[46%] w-[46%] text-white/85" })
                   }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setLogOpen(true),
+                    title: "Jonli o'yin konsoli va crash tahlilchisi",
+                    "aria-label": "Jonli o'yin konsoli",
+                    className: `relative ${RAIL_BUTTON}`,
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(TerminalIcon, { className: "h-[46%] w-[46%] text-emerald-300" }),
+                      gameLogs.some((l) => l.level === "error") && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#0A0D0C]" })
+                    ]
+                  }
                 )
               ]
             })
@@ -55945,7 +56659,14 @@ function LauncherScreen() {
           {
             className: "mcmodhub-section absolute inset-0",
             "data-active": !profileState && activeTab === "mods" && contentType === type,
-            children: /* @__PURE__ */ jsxRuntimeExports.jsx(ModsSection, { selectedVersion: selected, projectType: type, isActive: contentType === type })
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(ModsSection, { selectedVersion: selected, projectType: type, isActive: contentType === type, onPlayModpack: (mcVersion, loader) => {
+              const normLoader = loader && loader !== "vanilla" ? loader : "vanilla";
+              const nextEntry = { id: `${normLoader}:${mcVersion}`, mcVersion, mcType: "release", loader: normLoader };
+              clearVersionBeforeArena();
+              setSelected(nextEntry);
+              setActiveTab("home");
+              showToast({ kind: "success", title: "To'plam tanlandi", message: `${normLoader} ${mcVersion} — O'YNASH tugmasini bosing!` });
+            } })
           },
           type
         ))
@@ -56092,6 +56813,7 @@ function LauncherScreen() {
       "settings-page"
     ) }),
     screenshotsOpen && /* @__PURE__ */ jsxRuntimeExports.jsx(ScreenshotsModal, { onClose: () => setScreenshotsOpen(false) }),
+    logOpen && /* @__PURE__ */ jsxRuntimeExports.jsx(GameLogModal, { logs: gameLogs, onClear: () => setGameLogs([]), onClose: () => setLogOpen(false) }),
     achievementsOpen && /* @__PURE__ */ jsxRuntimeExports.jsx(AchievementsModal, { onClose: () => setAchievementsOpen(false), playtime }),
     launchFailure && /* @__PURE__ */ jsxRuntimeExports.jsx(
       LaunchFailedDialog,
