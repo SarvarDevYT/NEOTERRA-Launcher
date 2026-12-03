@@ -24,8 +24,9 @@
       "output": "dist"
     },
     "publish": {
-      "provider": "generic",
-      "url": "https://site.neoterra.uz/api/launcher/updates/"
+      "provider": "github",
+      "owner": "SarvarDevYT",
+      "repo": "NEOTERRA-Launcher"
     },
     "files": [
       "out/**/*",

@@ -9527,7 +9527,7 @@ function onGameStarted(gamePid) {
   void snipeBackgroundProcesses(settings.closeBackgroundApps, gamePid).catch(() => void 0);
   void runCleanup(false).catch(() => void 0);
 }
-const UPDATE_BASE_URL = "https://cdn.mcmodhub.org/updates/";
+const UPDATE_BASE_URL = "https://github.com/SarvarDevYT/NEOTERRA-Launcher/releases/latest/download/";
 let emitRef = null;
 function canAutoUpdate() {
   if (process.platform === "win32") return true;
